@@ -5268,8 +5268,7 @@ const startupAccentColor = (() => {
   .shop-detail-cover { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; background:var(--surface-3); }
   .shop-detail-info { display:flex; flex-direction:column; gap:8px; min-width:0; }
   .shop-detail-info h3 { margin:0; font-size:20px; overflow-wrap:anywhere; }
-  .shop-edition-notes { grid-column:1 / -1; color:var(--text-secondary); font-size:13px; }
-  .shop-edition-notes p { white-space:pre-wrap; overflow-wrap:anywhere; margin:5px 0 0; }
+  .shop-detail-info .shop-edition-format { min-width:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .shop-detail-info p { margin:0; color:var(--text-secondary); font-size:14px; }
   .shop-detail-meta { display:flex; flex-wrap:wrap; gap:6px; }
   .shop-detail-meta span { padding:2px 10px; border-radius:999px; background:var(--surface-3); font-size:12px; }
@@ -15109,10 +15108,10 @@ function updateShopDetailMetadata(entry) {
   const priceEl = shopDetail.querySelector('#shopDetailPrice');
   priceEl.textContent = price ? `Discogs ${price}` : 'Kein Discogs-Preis verfügbar';
   const format = formatDiscogsFormats(entry.discogsFormats || entry.album?.discogsFormats);
-  const notes = entry.discogsNotes || '';
-  shopDetail.querySelector('.shop-edition-format').textContent = format;
-  shopDetail.querySelector('.shop-edition-description').textContent = notes;
-  shopDetail.querySelector('.shop-edition-notes').hidden = !format && !notes;
+  const formatLine = shopDetail.querySelector('.shop-edition-format');
+  formatLine.textContent = format;
+  formatLine.title = format;
+  formatLine.hidden = !format;
 }
 
 function renderShopCover(entry, detail = false) {
@@ -15141,10 +15140,10 @@ function showShopDetail(entry, result = null) {
       <h3 tabindex="-1">${escapeHtml(getDisplayName(entry.title || ''))}</h3>
       <p>${escapeHtml(getDisplayName(entry.artist || ''))}</p>
       <div class="shop-detail-meta">${meta}</div>
+      <p class="shop-edition-format" hidden></p>
       <p class="shop-detail-price" id="shopDetailPrice"></p>
       ${state ? `<p class="shop-detail-status">${state}</p>` : ''}
     </div>
-    <details class="shop-edition-notes" open hidden><summary>Edition und Beschreibung</summary><p class="shop-edition-format"></p><p class="shop-edition-description"></p></details>
     <div class="shop-detail-actions">
       <button type="button" data-shop="listen">▶\uFE0E Anhören</button>
       <button type="button" data-shop="add" class="primary">＋ Zur Wunschliste</button>
