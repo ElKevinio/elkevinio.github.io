@@ -5185,6 +5185,13 @@
     border:1px solid var(--border); border-radius:8px; background:var(--surface-2);
   }
   .audio-recognition-dialog [hidden] { display:none; }
+  .weekly-spotify-dialog { width:min(560px, calc(100% - 28px)); }
+  .weekly-spotify-sources { display:grid; gap:8px; margin:12px 0; }
+  .weekly-spotify-sources label { display:grid; gap:4px; }
+  .weekly-spotify-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  #weeklySpotifyBackups { display:flex; flex-wrap:wrap; gap:12px; }
+  #weeklySpotifyStatus:empty { display:none; }
+
   .shop-barcode-button { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; }
   #shopMessage { margin:0; }
   #shopMessage:empty, .shop-back[hidden] { display:none; }
@@ -8350,6 +8357,31 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
   <button type="button" id="closeAudioRecognitionBtn">Schließen</button>
 </dialog>
 
+<dialog id="weeklySpotifyDialog" class="audio-recognition-dialog weekly-spotify-dialog" aria-labelledby="weeklySpotifyTitle">
+  <h2 id="weeklySpotifyTitle">Spotify-Wochenbackup</h2>
+  <p id="weeklySpotifyWeek"></p>
+  <p>Wähle deine Playlists für Mix der Woche und Release Radar oder füge ihre Spotify-Links ein.</p>
+  <button id="weeklySpotifyLoad" type="button">Meine Spotify-Playlists laden</button>
+  <div class="weekly-spotify-sources">
+    <label>Mix der Woche <input id="weeklySpotify-discover" type="text" inputmode="url" placeholder="Spotify-Playlist-Link" autocomplete="off"></label>
+    <select id="weeklySpotifyPick-discover" aria-label="Playlist für Mix der Woche auswählen" hidden></select>
+    <a data-weekly-source-link="discover" target="_blank" rel="noopener noreferrer" hidden>Mix der Woche in Spotify öffnen</a>
+    <label>Release Radar <input id="weeklySpotify-radar" type="text" inputmode="url" placeholder="Spotify-Playlist-Link" autocomplete="off"></label>
+    <select id="weeklySpotifyPick-radar" aria-label="Playlist für Release Radar auswählen" hidden></select>
+    <a data-weekly-source-link="radar" target="_blank" rel="noopener noreferrer" hidden>Release Radar in Spotify öffnen</a>
+  </div>
+  <p class="settings-panel-hint">Wenn Spotify die Originale für VinylSammlung sperrt, füge die Titel in Spotify einer eigenen Playlist hinzu und wähle diese hier.</p>
+  <label><input type="checkbox" id="weeklySpotifyReminder"> Ab Montag beim ersten Laden der Seite erinnern</label>
+  <p id="weeklySpotifyStatus" aria-live="polite"></p>
+  <div id="weeklySpotifyBackups"></div>
+  <div class="weekly-spotify-actions">
+    <button id="weeklySpotifyLater" type="button">Später</button>
+    <button id="weeklySpotifySave" type="button">Einstellungen speichern</button>
+    <button id="weeklySpotifyDone" type="button">Gemacht</button>
+    <button id="weeklySpotifyRun" type="button" class="primary">Ausführen</button>
+  </div>
+</dialog>
+
 <div id="appRoot" class="hidden">
 
 <header>
@@ -8461,6 +8493,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <span class="toggle-title">Konto von Vordle ausschließen</span>
             </label>
             <details class="settings-vordle-help"><summary>Hilfe</summary><p class="settings-panel-hint">Dieses Konto kann nicht bei Vordle mitraten. Seine Sammlung wird für neue Tagesrätsel ausgelassen. Bereits angelegte Tagesrätsel und frühere Ergebnisse bleiben unverändert.</p></details>
+            <button type="button" id="weeklySpotifySettingsBtn" class="settings-fix-btn">Spotify-Wochenbackup</button>
             <label for="discogsTokenInput" class="settings-panel-title">Discogs-Token</label>
             <input type="password" id="discogsTokenInput" placeholder="Discogs Personal Access Token" autocomplete="off">
             <p class="settings-panel-hint"><a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Discogs-Token erstellen</a></p>
@@ -12228,6 +12261,7 @@ async function handleAuthStateChange(user, epoch) {
   cloudAccountReadyUid = null;
   document.getElementById('vinylBackupDialog')?.close();
   document.getElementById('rankingMode')?.close();
+  resetWeeklySpotifyBackup();
   stopAudioRecognition();
   updateAuddTokenInput('');
   clearTimeout(cloudSaveDebounceTimer);
@@ -12287,7 +12321,8 @@ async function handleAuthStateChange(user, epoch) {
       ['Warteschlange synchronisieren', () => startListeningCloudSync(user.uid)],
       ['Wiedergabesitzung', () => restoreListeningSession()],
       ['Spotify-Rückmeldung', () => completeSpotifyAuthCallback()],
-      ['Spotify-Verbindung', () => restoreSpotifyConnection()]
+      ['Spotify-Verbindung', () => restoreSpotifyConnection()],
+      ['Spotify-Wochenerinnerung', () => openWeeklySpotifyBackup()]
     ]) {
       if (!active()) return;
       try { await task(); }
@@ -25689,11 +25724,310 @@ async function requestSpotifyPlaylistApi(url, options = {}) {
   if (response.status === 403) {
     const error = new Error('Spotify benötigt zusätzliche Playlist-Berechtigungen. Bitte erneuere die Spotify-Berechtigungen.');
     error.requiresSpotifyPlaylistScope = true;
+    error.spotifyHttpStatus = response.status;
     throw error;
   }
-  if (!response.ok) throw new Error(data.error?.message || `Spotify antwortete mit HTTP ${response.status}`);
+  if (!response.ok) {
+    throw Object.assign(new Error(data.error?.message || `Spotify antwortete mit HTTP ${response.status}`), {spotifyHttpStatus:response.status});
+  }
   return data;
 }
+
+const weeklySpotifySources = [['discover','Mix der Woche'], ['radar','Release Radar']];
+const weeklySpotifyDialog = document.getElementById('weeklySpotifyDialog');
+const weeklySpotifyStatus = document.getElementById('weeklySpotifyStatus');
+const weeklySpotifyInputs = Object.fromEntries(weeklySpotifySources.map(([key]) => [key, document.getElementById(`weeklySpotify-${key}`)]));
+const weeklySpotifyButtons = [...weeklySpotifyDialog.querySelectorAll('button')];
+let weeklySpotifyView = null;
+
+function getSpotifyBackupWeek(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Europe/Berlin', year:'numeric', month:'numeric', day:'numeric'
+  }).formatToParts(now).map(part => [part.type, part.value]));
+  const monday = new Date(Date.UTC(+parts.year,+parts.month - 1,+parts.day));
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const thursday = new Date(monday);
+  thursday.setUTCDate(monday.getUTCDate() + 3);
+  const year = thursday.getUTCFullYear();
+  const number = Math.ceil(((thursday - Date.UTC(year,0,1)) / 86400000 + 1) / 7);
+  const month = new Intl.DateTimeFormat('de-DE',{month:'long',timeZone:'UTC'}).format(monday);
+  return {id:`${year}-W${String(number).padStart(2,'0')}`, label:`${month} ${monday.getUTCFullYear()} · KW ${number}`};
+}
+
+function parseWeeklySpotifyPlaylist(value) {
+  const input = value.trim();
+  if (/^[A-Za-z0-9]{22}$/.test(input)) return input;
+  const uri = /^spotify:playlist:([A-Za-z0-9]{22})$/.exec(input);
+  if (uri) return uri[1];
+  try {
+    const url = new URL(input);
+    if (url.origin === 'https://open.spotify.com') {
+      return /^\/(?:intl-[a-z-]+\/)?playlist\/([A-Za-z0-9]{22})\/?$/.exec(url.pathname)?.[1] || '';
+    }
+  } catch {}
+  return '';
+}
+
+function weeklySpotifyRef(uid, name) {
+  return db.collection('users').doc(uid).collection('privateSettings').doc(name);
+}
+
+function isWeeklySpotifyViewActive(view) {
+  return weeklySpotifyView === view && isCloudSession(view.uid, view.epoch) && cloudAccountReadyUid === view.uid;
+}
+
+function resetWeeklySpotifyBackup() {
+  weeklySpotifyView = null;
+  if (weeklySpotifyDialog.open) weeklySpotifyDialog.close();
+}
+
+function setWeeklySpotifyBusy(view, busy) {
+  view.busy = busy;
+  for (const button of weeklySpotifyButtons) button.disabled = busy;
+  for (const control of weeklySpotifyDialog.querySelectorAll('input, select')) control.disabled = busy;
+}
+
+async function listWeeklySpotifyPlaylists(view) {
+  const playlists = [];
+  let url = 'https://api.spotify.com/v1/me/playlists?limit=50';
+  while (url && isWeeklySpotifyViewActive(view)) {
+    const page = await requestSpotifyPlaylistApi(url);
+    playlists.push(...(page.items || []).filter(item => item?.id));
+    url = page.next;
+  }
+  return playlists;
+}
+
+async function openWeeklySpotifyBackup(manual = false) {
+  const uid = currentUid, epoch = cloudAccountEpoch;
+  if (!isCloudSession(uid, epoch) || cloudAccountReadyUid !== uid || weeklySpotifyView) return;
+  const week = getSpotifyBackupWeek();
+  const view = {uid,epoch,week,settingsRef:weeklySpotifyRef(uid,'spotifyWeeklyBackups'),
+    weekRef:weeklySpotifyRef(uid,`spotifyBackup-${week.id}`)};
+  weeklySpotifyView = view;
+  let opened = false;
+  try {
+    if (!manual && (!isSpotifyIntegrationAvailable() || !await getSpotifyAccessToken())) return;
+    const [settings, savedWeek] = await Promise.all([
+      trackFirebaseRequest(view.settingsRef.get()), trackFirebaseRequest(view.weekRef.get())
+    ]);
+    if (!isWeeklySpotifyViewActive(view)) return;
+    const state = savedWeek.data();
+    if (!manual && (state?.done || settings.data()?.reminder === false)) return;
+    if (manual) closeSettingsPanel();
+    for (const [key] of weeklySpotifySources) weeklySpotifyInputs[key].value = settings.data()?.sources?.[key] || '';
+    for (const [key] of weeklySpotifySources) {
+      const select = document.getElementById(`weeklySpotifyPick-${key}`);
+      select.hidden = true;
+      select.replaceChildren();
+    }
+    document.getElementById('weeklySpotifyWeek').textContent = week.label;
+    document.getElementById('weeklySpotifyReminder').checked = settings.data()?.reminder !== false;
+    for (const link of weeklySpotifyDialog.querySelectorAll('[data-weekly-source-link]')) {
+      const id = parseWeeklySpotifyPlaylist(weeklySpotifyInputs[link.dataset.weeklySourceLink].value);
+      link.hidden = !id;
+      if (id) link.href = `https://open.spotify.com/playlist/${id}`;
+    }
+    view.done = Boolean(state?.done);
+    setWeeklySpotifyBusy(view,false);
+    document.getElementById('weeklySpotifyRun').hidden = view.done;
+    document.getElementById('weeklySpotifyDone').hidden = view.done;
+    weeklySpotifyStatus.textContent = view.done ? 'Für diese Woche erledigt.' : '';
+    weeklySpotifyDialog.showModal();
+    opened = true;
+    setWeeklySpotifyLinks(state?.outputs);
+  } catch {
+    if (manual && isWeeklySpotifyViewActive(view)) await showAlert('Die Playlist-Einstellungen konnten nicht geladen werden.');
+  } finally {
+    if (!opened && weeklySpotifyView === view) weeklySpotifyView = null;
+  }
+}
+
+function setWeeklySpotifyLinks(outputs) {
+  const host = document.getElementById('weeklySpotifyBackups');
+  host.replaceChildren();
+  for (const [key,label] of weeklySpotifySources) {
+    const id = parseWeeklySpotifyPlaylist(String(outputs?.[key]?.id || ''));
+    if (!id || !outputs[key].done) continue;
+    const link = document.createElement('a');
+    link.href = `https://open.spotify.com/playlist/${id}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `${label} · Backup öffnen`;
+    host.append(link);
+  }
+}
+
+for (const [key] of weeklySpotifySources) {
+  const input = weeklySpotifyInputs[key];
+  const select = document.getElementById(`weeklySpotifyPick-${key}`);
+  const link = weeklySpotifyDialog.querySelector(`[data-weekly-source-link="${key}"]`);
+  input.addEventListener('input', () => {
+    const id = parseWeeklySpotifyPlaylist(input.value);
+    select.value = id;
+    link.hidden = !id;
+    if (id) link.href = `https://open.spotify.com/playlist/${id}`;
+  });
+  select.addEventListener('change', () => {
+    if (!select.value) return;
+    input.value = select.value;
+    input.dispatchEvent(new Event('input'));
+  });
+}
+
+async function saveWeeklySpotifySettings(view, requireBoth) {
+  const sources = {};
+  for (const [key,label] of weeklySpotifySources) {
+    const value = weeklySpotifyInputs[key].value.trim();
+    const id = parseWeeklySpotifyPlaylist(value);
+    if (!id && (requireBoth || value)) throw new Error(`Wähle für „${label}“ eine Playlist oder füge ihren Spotify-Link ein.`);
+    if (id) sources[key] = id;
+  }
+  if (sources.discover && sources.discover === sources.radar) throw new Error('Wähle für die beiden Mixe unterschiedliche Playlists.');
+  assertCloudAccount(view.uid,view.epoch);
+  await trackFirebaseRequest(view.settingsRef.set({sources, reminder:document.getElementById('weeklySpotifyReminder').checked}));
+  return sources;
+}
+
+async function readWeeklySpotifyTracks(view, id, label) {
+  const uris = [];
+  let url = `https://api.spotify.com/v1/playlists/${id}/items?limit=50`;
+  while (url) {
+    assertCloudAccount(view.uid,view.epoch);
+    let page;
+    try { page = await requestSpotifyPlaylistApi(url); }
+    catch (error) {
+      if (error.requiresSpotifyPlaylistScope || error.spotifyHttpStatus === 404) {
+        throw new Error(`Spotify gibt die Titel für „${label}“ nicht frei. Öffne den Mix in Spotify und füge seine Titel einer eigenen Playlist hinzu. Wähle dann diese Playlist hier aus.`);
+      }
+      throw error;
+    }
+    for (const entry of page.items || []) {
+      const track = entry?.item || entry?.track;
+      if (/^spotify:track:[A-Za-z0-9]{22}$/.test(track?.uri || '')) uris.push(track.uri);
+    }
+    url = page.next;
+  }
+  if (!uris.length) throw new Error(`„${label}“ enthält keine kopierbaren Titel. Prüfe die ausgewählte Playlist.`);
+  return uris;
+}
+
+async function runWeeklySpotifyBackup(view) {
+  const sources = await saveWeeklySpotifySettings(view,true);
+  assertCloudAccount(view.uid,view.epoch);
+  const claim = crypto.randomUUID();
+  const previous = await trackFirebaseRequest(db.runTransaction(async transaction => {
+    const state = (await transaction.get(view.weekRef)).data() || {};
+    assertCloudAccount(view.uid,view.epoch);
+    if (state.done) return state;
+    if (state.claim && state.expires > Date.now()) throw new Error('Das Backup läuft schon in einem anderen Fenster. Versuch es später erneut.');
+    transaction.set(view.weekRef,{claim,expires:Date.now()+5*60*1000},{merge:true});
+    return state;
+  }));
+  if (previous.done) return previous.outputs;
+  const outputs = {...previous.outputs};
+  const saveProgress = (done = false) => trackFirebaseRequest(db.runTransaction(async transaction => {
+    const current = (await transaction.get(view.weekRef)).data();
+    assertCloudAccount(view.uid,view.epoch);
+    if (current?.claim !== claim) throw new Error('Ein anderes Fenster hat das Backup übernommen.');
+    transaction.set(view.weekRef,{done,outputs,claim:done?'':claim,expires:done?0:Date.now()+5*60*1000},{merge:true});
+  }));
+  try {
+    const pending = weeklySpotifySources.filter(([key]) => !outputs[key]?.done);
+    const tracks = new Map();
+    for (const [key,label] of pending) {
+      weeklySpotifyStatus.textContent = `Lese „${label}“ …`;
+      tracks.set(key,await readWeeklySpotifyTracks(view,sources[key],label));
+    }
+    for (const [key,label] of pending) {
+      const name = `${label} · ${view.week.label}`;
+      const description = `VinylSammlung Wochenbackup ${view.week.id} ${key}`;
+      const request = (url,method,body) => {
+        assertCloudAccount(view.uid,view.epoch);
+        return requestSpotifyPlaylistApi(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      };
+      let id = outputs[key]?.id;
+      if (!id) {
+        const existing = (await listWeeklySpotifyPlaylists(view)).find(playlist => playlist.name === name && playlist.description === description);
+        const playlist = existing || await request('https://api.spotify.com/v1/me/playlists','POST',{name,description,public:false});
+        id = parseWeeklySpotifyPlaylist(playlist?.id || '');
+        if (!id) throw new Error('Spotify hat keine gültige Backup-Playlist zurückgegeben.');
+        outputs[key] = {id,done:false};
+        await saveProgress();
+      }
+      const uris = tracks.get(key);
+      weeklySpotifyStatus.textContent = `Sichere „${label}“ …`;
+      const url = `https://api.spotify.com/v1/playlists/${id}/items`;
+      await request(url,'PUT',{uris:uris.slice(0,100)});
+      for (let index=100; index<uris.length; index+=100) await request(url,'POST',{uris:uris.slice(index,index+100)});
+      outputs[key].done = true;
+      await saveProgress();
+      if (isWeeklySpotifyViewActive(view)) setWeeklySpotifyLinks(outputs);
+    }
+    await saveProgress(true);
+    return outputs;
+  } finally {
+    if (isCloudSession(view.uid,view.epoch)) {
+      await trackFirebaseRequest(db.runTransaction(async transaction => {
+        const current = (await transaction.get(view.weekRef)).data();
+        if (current?.claim === claim) transaction.set(view.weekRef,{claim:'',expires:0},{merge:true});
+      })).catch(() => {});
+    }
+  }
+}
+
+async function withWeeklySpotifyAction(action) {
+  const view = weeklySpotifyView;
+  if (!view || view.busy) return;
+  setWeeklySpotifyBusy(view,true);
+  try { await action(view); }
+  catch (error) {
+    if (isWeeklySpotifyViewActive(view)) weeklySpotifyStatus.textContent = error.message || 'Spotify-Backup fehlgeschlagen.';
+  } finally { if (isWeeklySpotifyViewActive(view)) setWeeklySpotifyBusy(view,false); }
+}
+
+document.getElementById('weeklySpotifySettingsBtn').addEventListener('click',() => void openWeeklySpotifyBackup(true));
+document.getElementById('weeklySpotifyLater').addEventListener('click',resetWeeklySpotifyBackup);
+weeklySpotifyDialog.addEventListener('cancel',event => {
+  event.preventDefault();
+  if (!weeklySpotifyView?.busy) resetWeeklySpotifyBackup();
+});
+document.getElementById('weeklySpotifyLoad').addEventListener('click',() => void withWeeklySpotifyAction(async view => {
+  weeklySpotifyStatus.textContent = 'Lade deine Spotify-Playlists …';
+  const playlists = await listWeeklySpotifyPlaylists(view);
+  if (!isWeeklySpotifyViewActive(view)) return;
+  for (const [key] of weeklySpotifySources) {
+    const select = document.getElementById(`weeklySpotifyPick-${key}`);
+    select.replaceChildren(new Option('Playlist auswählen …',''),
+      ...playlists.map(item => new Option(item.name || 'Playlist',item.id)));
+    select.value = parseWeeklySpotifyPlaylist(weeklySpotifyInputs[key].value);
+    select.hidden = !playlists.length;
+  }
+  weeklySpotifyStatus.textContent = playlists.length ? 'Wähle eine Playlist aus der Liste oder füge einen Link ein.' : 'Spotify hat keine Playlists geliefert. Du kannst einen Link einfügen.';
+}));
+document.getElementById('weeklySpotifySave').addEventListener('click',() => void withWeeklySpotifyAction(async view => {
+  await saveWeeklySpotifySettings(view,false);
+  if (isWeeklySpotifyViewActive(view)) weeklySpotifyStatus.textContent = 'Einstellungen gespeichert.';
+}));
+document.getElementById('weeklySpotifyDone').addEventListener('click',() => void withWeeklySpotifyAction(async view => {
+  await saveWeeklySpotifySettings(view,false);
+  await trackFirebaseRequest(db.runTransaction(async transaction => {
+    const state = (await transaction.get(view.weekRef)).data();
+    assertCloudAccount(view.uid,view.epoch);
+    if (state?.claim && state.expires > Date.now()) throw new Error('Das Backup läuft gerade in einem anderen Fenster.');
+    transaction.set(view.weekRef,{done:true},{merge:true});
+  }));
+  if (isWeeklySpotifyViewActive(view)) resetWeeklySpotifyBackup();
+}));
+document.getElementById('weeklySpotifyRun').addEventListener('click',() => void withWeeklySpotifyAction(async view => {
+  if (getSpotifyBackupWeek().id !== view.week.id) throw new Error('Eine neue Kalenderwoche hat begonnen. Öffne das Fenster erneut.');
+  const outputs = await runWeeklySpotifyBackup(view);
+  if (!isWeeklySpotifyViewActive(view)) return;
+  document.getElementById('weeklySpotifyRun').hidden = true;
+  document.getElementById('weeklySpotifyDone').hidden = true;
+  setWeeklySpotifyLinks(outputs);
+  weeklySpotifyStatus.textContent = 'Beide Playlists sind für diese Woche gesichert.';
+}));
 
 let spotifyImportView = 'playlists';
 let spotifyImportPlaylistsStatus = '';
