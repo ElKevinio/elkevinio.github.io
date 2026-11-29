@@ -20344,6 +20344,9 @@ function createSpotifyWebPlaybackApi(Spotify,onStatus) {
       catch {activated=false;emit('autoplay_blocked');report('Tippe auf Wiedergabe, um Spotify auf diesem Gerät zu starten.');return false;}
     };
     const controller={isWebPlaybackSdk:true,
+      queueTestDeviceId(){return destroyed ? '' : deviceId;},
+      queueTestCurrentTrack(){return sdk.getCurrentState().then(current => current?.track_window?.current_track?.uri || '');},
+      queueTestNextTrack(){return sdk.nextTrack();},
       activateAudio(){if(destroyed)return false;activated=true;return activate();},
       setVolume(value){return sdk.setVolume(value);},
       setTrackSequence(uris){options.trackSequence=Array.isArray(uris)?uris.slice():[];},
@@ -26043,6 +26046,49 @@ document.getElementById('weeklyQueueCapture').addEventListener('click',() => voi
   }
 }, weeklyQueueStatus));
 
+async function advanceWeeklyQueueTracks(view, test, player, sdkController) {
+  const deviceId = player.device?.id;
+  if (!deviceId) throw new Error('Spotify meldet kein aktives Gerät.');
+  const readTrack = async () => {
+    if (sdkController) {
+      if (sdkController.queueTestDeviceId() !== deviceId) throw new Error('Der Browserplayer ist nicht mehr verbunden.');
+      return sdkController.queueTestCurrentTrack();
+    }
+    const current = await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player');
+    if (current.device?.id !== deviceId || current.context?.uri !== test.context
+      || current.shuffle_state !== false || current.repeat_state !== 'off') {
+      throw new Error('Spotify hat das Gerät, die Playlist oder den Wiedergabemodus gewechselt.');
+    }
+    return current.item?.uri;
+  };
+  let currentUri = sdkController ? await readTrack() : player.item?.uri;
+  const remaining = test.tracks.slice(-21).map(track => track.uri);
+  const currentIndex = remaining.indexOf(currentUri);
+  if (currentIndex < 0 || remaining.indexOf(currentUri, currentIndex + 1) >= 0) {
+    throw new Error('Der aktuelle Song lässt sich in der Vorschau nicht eindeutig zuordnen. Lies die Warteschlange erneut.');
+  }
+  const nextTracks = remaining.slice(currentIndex + 1);
+  for (const [index,expected] of nextTracks.entries()) {
+    assertCloudAccount(view.uid,view.epoch);
+    if (sdkController && sdkController.queueTestDeviceId() !== deviceId) {
+      throw new Error('Der Browserplayer ist nicht mehr verbunden.');
+    }
+    weeklyQueueStatus.textContent = `Schalte zum letzten erfassten Titel weiter (${index + 1}/${nextTracks.length}) …`;
+    if (sdkController) await sdkController.queueTestNextTrack();
+    else await requestSpotifyPlaylistApi(`https://api.spotify.com/v1/me/player/next?device_id=${encodeURIComponent(deviceId)}`,{method:'POST'});
+    for (let attempt=0; attempt<3; attempt++) {
+      await new Promise(resolve => setTimeout(resolve,400));
+      assertCloudAccount(view.uid,view.epoch);
+      const reported = await readTrack();
+      if (reported !== currentUri || reported === expected) {
+        currentUri = reported;
+        break;
+      }
+    }
+    if (currentUri !== expected) throw new Error('Spotify ist zu einem anderen Titel gesprungen oder hat den Sprung nicht bestätigt.');
+  }
+}
+
 async function extendWeeklyQueueTest(view) {
   const test = view.queueTest;
   if (!test?.canContinue) return;
@@ -26054,10 +26100,29 @@ async function extendWeeklyQueueTest(view) {
   const lastUri = test.tracks.at(-1).uri;
   weeklyQueueStatus.textContent = 'Springe zum letzten erfassten Titel …';
   assertCloudAccount(view.uid,view.epoch);
-  await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player/play',{
-    method:'PUT',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({context_uri:test.context,offset:{uri:lastUri}})
-  });
+  const controller = persistentSpotifySdkController;
+  const sdkController = player.device?.id && controller?.queueTestDeviceId() === player.device.id ? controller : null;
+  if (sdkController) {
+    await advanceWeeklyQueueTracks(view,test,player,sdkController);
+  } else {
+    const endpoint = 'https://api.spotify.com/v1/me/player/play';
+    const url = player.device?.id ? `${endpoint}?device_id=${encodeURIComponent(player.device.id)}` : endpoint;
+    try {
+      await requestSpotifyPlaylistApi(url,{
+        method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({context_uri:test.context,offset:{uri:lastUri}})
+      });
+    } catch (error) {
+      if (![400,403,404].includes(error.spotifyHttpStatus)) throw error;
+      assertCloudAccount(view.uid,view.epoch);
+      const current = await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player');
+      if (current.device?.id !== player.device?.id || current.context?.uri !== test.context
+        || current.shuffle_state !== false || current.repeat_state !== 'off') {
+        throw new Error('Spotify hat das Gerät, die Playlist oder den Wiedergabemodus gewechselt.');
+      }
+      await advanceWeeklyQueueTracks(view,test,current,null);
+    }
+  }
   await new Promise(resolve => setTimeout(resolve,800));
   const batch = await readWeeklyQueueBatch(view,lastUri);
   if (!isWeeklySpotifyViewActive(view)) return;
@@ -32811,66 +32876,4 @@ async function showVinylBackupManager(){
     const preview=document.createElement('div');preview.className='tool-backup-preview';
     const h=document.createElement('p');h.textContent=`${title} · ${added} neu · ${identical} identisch · ${conflicts.length} Konflikte`;preview.append(h);
     if(conflicts.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Konflikte anzeigen (bestehende Werte bleiben erhalten)';details.append(summary);const ul=document.createElement('ul');for(const c of conflicts.slice(0,100)){const li=document.createElement('li');li.textContent=String(c.local.artist||'')+' – '+String(c.local.title||c.key);ul.append(li);}details.append(ul);preview.append(details);}
-    const apply=document.createElement('button');apply.textContent='Nur neue Einträge übernehmen ('+added+')';apply.disabled=!added;
-    apply.onclick=async()=>{
-      if(!safe())return;
-      if(!confirm(`${added} neue Einträge zu deinem Account hinzufügen? Vorher wird ein lokales Backup angelegt. Konflikte werden nicht überschrieben.`))return;
-      apply.disabled = true;
-      if (JSON.stringify(ownCollection) !== originalJson) {
-        preview.remove();
-        return previewImportAgain(items, title);
-      }
-      const saved = await queueVinylBackup(uid,originalJson,ownCollectionTitle,'before-import');
-      if(!safe() || !preview.isConnected)return;
-      if (!saved) {
-        status.textContent = 'Import pausiert. Die vorherige Sammlung konnte nicht gesichert werden.';
-        apply.disabled = false;
-        return;
-      }
-      if (JSON.stringify(ownCollection) !== originalJson) {
-        preview.remove();
-        return previewImportAgain(items, title);
-      }
-      ownCollection=result;collection=ownCollection;collectionTitle=ownCollectionTitle;
-      saveOwnCollectionData();renderCollection();await queueVinylBackup(uid,JSON.stringify(ownCollection),ownCollectionTitle,'after-import');
-      preview.remove();await refresh();
-    };preview.append(apply);
-    const cancel=document.createElement('button');cancel.textContent='Abbrechen';cancel.onclick=()=>preview.remove();preview.append(cancel);
-    list.prepend(preview);
-    list.scrollTop = 0;
-  }
-  async function refresh(){
-    if(!safe()){dialog.close();return;}
-    await vinylBackupQueue.catch(()=>{});
-    const backups=await listVinylBackups(uid);
-    if(!safe())return;
-    status.textContent=`${backups.length} lokale Sicherungen`;
-    list.replaceChildren();
-    const reasons = {manual:'Manuell', 'local-save':'Automatisch', automatic:'Automatisch',
-      'before-local-overwrite':'Vor dem Überschreiben', 'before-import':'Vor dem Import', 'after-import':'Nach dem Import'};
-    for(const backup of backups){
-      const line=document.createElement('div');line.className='tool-backup-row';
-      const label=document.createElement('div'), title=document.createElement('strong'), info=document.createElement('p');
-      title.textContent=new Date(backup.time).toLocaleString('de-DE');
-      info.className='tool-dialog-note';info.textContent=`${backup.items.length} ${backup.items.length === 1 ? 'Album' : 'Alben'} · ${reasons[backup.reason] || backup.reason}`;
-      label.append(title,info);
-      const rowActions=document.createElement('div');rowActions.className='tool-dialog-actions';
-      rowActions.append(makeToolDialogIcon('download','Backup herunterladen',()=>{if(safe())vinylBackupDownload({format:'vinyl-collection-backup',version:1,ownerUid:uid,title:backup.title,collection:backup.items},'vinyl-backup-'+backup.time+'.json');}),
-        makeToolDialogIcon('compare','Backup abgleichen',()=>preview(backup.items,'Backup vom '+title.textContent)));
-      line.append(label,rowActions);
-      list.append(line);
-    }
-  }
-  dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
-  try{await refresh();}catch(e){status.textContent='Backup-Speicher nicht verfügbar: '+e.message;}
-}
-document.getElementById('vinylBackupsBtn').addEventListener('click', showVinylBackupManager);
-const appStatusBar = document.getElementById('appStatusBar');
-const appStatusObserver = new ResizeObserver(([entry]) => {
-  const height = entry.target.getBoundingClientRect().height;
-  document.documentElement.style.setProperty('--app-status-height', `${Math.ceil(height)}px`);
-});
-appStatusObserver.observe(appStatusBar, {box:'border-box'});
-</script>
-</body>
-</html>
+    const apply=document.createElement('button');apply.textContent='Nur neue Einträge übernehmen ('+a
