@@ -5171,6 +5171,12 @@ const startupAccentColor = (() => {
   .wash-mode-overlay { z-index: 99; }
   .shop-mode-overlay { z-index: 99; background:var(--surface-1); padding:0; align-items:stretch; justify-content:center; inset:var(--shop-top, 0px) 0 0 0; }
   body.shop-active .header-stats, body.shop-active .header-info-row, body.shop-active .wrap { display:none !important; }
+  body.shop-active header .header-actions > :not(.settings-wrap,.desktop-mode-shortcuts,#shopModeHeaderBtn,#shopCartHeaderBtn),
+  body.shop-active header .desktop-mode-shortcuts > :not(#openDocsHeaderBtn),
+  body.shop-active #settingsTopShortcuts,
+  body.shop-active #editCollectionTitleBtn,
+  body.shop-active #cloudSyncStrip { display:none !important; }
+
   .shop-listen-choices:empty { display:none; }
   .shop-listen-choices { margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
   .shop-player-slot { flex:none; min-width:0; }
@@ -5248,6 +5254,8 @@ const startupAccentColor = (() => {
   .shop-result:hover { border-color:var(--accent-border); }
   .shop-result img, .shop-result .noimg { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; background:var(--surface-1); }
   .shop-result strong { font-size:12px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .shop-result[hidden] { display:none; }
+  .shop-result-price { font-weight:700; color:var(--text-primary) !important; }
   .shop-result > span { font-size:11px; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .shop-detail { display:grid; grid-template-columns:minmax(0,200px) minmax(0,1fr); gap:10px 18px; align-items:start; }
   .shop-detail[hidden] { display:none; }
@@ -5260,13 +5268,15 @@ const startupAccentColor = (() => {
   .shop-detail-cover { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; background:var(--surface-3); }
   .shop-detail-info { display:flex; flex-direction:column; gap:8px; min-width:0; }
   .shop-detail-info h3 { margin:0; font-size:20px; overflow-wrap:anywhere; }
+  .shop-edition-notes { grid-column:1 / -1; color:var(--text-secondary); font-size:13px; }
+  .shop-edition-notes p { white-space:pre-wrap; overflow-wrap:anywhere; margin:5px 0 0; }
   .shop-detail-info p { margin:0; color:var(--text-secondary); font-size:14px; }
   .shop-detail-meta { display:flex; flex-wrap:wrap; gap:6px; }
   .shop-detail-meta span { padding:2px 10px; border-radius:999px; background:var(--surface-3); font-size:12px; }
   .shop-detail-actions { display:flex; flex-wrap:nowrap; gap:8px; grid-column:1 / -1; }
-  #shopCartHeaderBtn { display:none; }
+  #shopCartHeaderBtn { display:none; position:relative; overflow:visible; }
   body.shop-active #shopCartHeaderBtn { display:inline-flex; }
-  #shopCartCount { position:absolute; top:0; right:0; border-radius:99px; min-width:15px; padding:0 2px; background:var(--accent); color:#18181c; font-size:10px; font-weight:700; text-align:center; }
+  #shopCartCount { position:absolute; z-index:1; top:-3px; right:-3px; border-radius:99px; min-width:15px; padding:0 2px; background:var(--accent); color:#18181c; font-size:10px; font-weight:700; text-align:center; }
   #shopCartCount[hidden] { display:none; }
   .shop-cart-dialog { width:min(570px,calc(100% - 24px)); }
   .shop-cart-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -5296,7 +5306,7 @@ const startupAccentColor = (() => {
     .shop-right:has(#shopDetail[hidden]), .shop-layout:has(#shopDetail:not([hidden])) #shopResults { display:none; }
     .shop-results { grid-template-columns:minmax(0,1fr); gap:6px; }
     .shop-result { display:grid; grid-template-columns:74px minmax(0,1fr); gap:0 10px; align-items:center; }
-    .shop-result .shop-cover-badges { grid-row:span 2; }
+    .shop-result .shop-cover-badges { grid-row:span 3; }
     .shop-result .shop-cover-badges .year-badge { font-size:9px; }
     .shop-detail { grid-template-columns:96px minmax(0,1fr); gap:12px; align-items:center; }
     .shop-detail-cover { max-width:96px; }
@@ -8561,7 +8571,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
       </button>
       
       
-      <button id="shopCartHeaderBtn" class="icon-btn" type="button" title="Warenkorb öffnen" aria-label="Warenkorb öffnen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 10h11l2-7H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg><span id="shopCartCount" hidden aria-hidden="true"></span></button>
+      <button id="shopCartHeaderBtn" class="icon-btn" type="button" title="Warenkorb öffnen" aria-label="Warenkorb öffnen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 10h11l2-7H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg><span id="shopCartCount" aria-hidden="true">0</span></button>
       <button id="toggleUserMenuBtn" class="icon-btn" title="Andere Nutzer" aria-label="Andere Nutzer">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 12h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -8622,6 +8632,10 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <option value="discogs">Nur Discogs</option>
               <option value="itunes">Nur iTunes</option>
             </select>
+            <label class="settings-toggle-row">
+              <span class="toggle-switch"><input type="checkbox" id="shopRequirePrice" role="switch"><span class="toggle-slider" aria-hidden="true"></span></span>
+              <span class="toggle-title">Plattenladen: Nur Treffer mit Preis</span>
+            </label>
             <label for="discogsTokenInput" class="settings-panel-title">Discogs-Token</label>
             <input type="password" id="discogsTokenInput" placeholder="Discogs Personal Access Token" autocomplete="off">
             <p class="settings-panel-hint"><a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Discogs-Token erstellen</a></p>
@@ -10315,6 +10329,7 @@ const TITLE_STORAGE_KEY = 'vinylCollectionTitleV1';
 const DISCOGS_TOKEN_KEY = 'discogsTokenV1';
 const COVER_SOURCE_KEY = 'coverSourceV1';
 let albumSearchSource = 'all';
+let shopRequirePrice = false;
 const PRICE_WISHLIST_KEY = 'allowWishlistPriceV1';
 const PRICE_REFRESH_KEY = 'refreshDiscogsPriceV1';
 const DEFAULT_RELEASE_TYPE_KEY = 'defaultReleaseTypeV1';
@@ -11257,6 +11272,7 @@ function getCloudSettingsSnapshot() {
   return Object.assign({
     coverSource: 'all',
     albumSearchSource,
+    shopRequirePrice,
     discogsToken: typeof getDiscogsToken === 'function' ? getDiscogsToken() : (localStorage.getItem(DISCOGS_TOKEN_KEY) || ''),
     allowWishlistPrice: getAllowWishlistPrice(),
     refreshDiscogsPrice: getRefreshDiscogsPrice(),
@@ -11611,6 +11627,8 @@ async function loadCloudData(uid, prefetchedSnap) {
   const settings = data.settings || {};
   albumSearchSource = ['itunes','discogs'].includes(settings.albumSearchSource) ? settings.albumSearchSource : 'all';
   document.getElementById('albumSearchSource').value = albumSearchSource;
+  shopRequirePrice = settings.shopRequirePrice === true;
+  document.getElementById('shopRequirePrice').checked = shopRequirePrice;
   localStorage.setItem(COVER_SOURCE_KEY, 'all');
   const allowWishlistPrice = settings.allowWishlistPrice === true;
   localStorage.setItem(PRICE_WISHLIST_KEY, String(allowWishlistPrice));
@@ -13289,6 +13307,16 @@ document.getElementById('albumSearchSource').addEventListener('change', event =>
   saveCloudDataDebounced();
 });
 
+document.getElementById('shopRequirePrice').addEventListener('change', event => {
+  if (!viewingOwnCollection || !isCloudSession(currentUid,cloudAccountEpoch) || cloudAccountReadyUid !== currentUid) {
+    event.target.checked = shopRequirePrice;
+    return;
+  }
+  shopRequirePrice = event.target.checked;
+  saveCloudDataDebounced();
+  if (shopOverlay.classList.contains('open')) refreshShopPriceFilter();
+});
+
 const discogsTokenInput = document.getElementById('discogsTokenInput');
 if (discogsTokenInput) {
   discogsTokenInput.value = getDiscogsToken();
@@ -13729,7 +13757,12 @@ const modeShortcutIds=['viewStorageBtn','washModeHeaderBtn','spotifyPlaylistImpo
 function updateDesktopModeShortcuts() {
   const desktop=window.matchMedia('(min-width:1000px)').matches;
   const destination=desktop?desktopModeShortcuts:document.getElementById('settingsTopShortcuts');
-  for(const id of modeShortcutIds){const button=document.getElementById(id);if(button&&button.parentElement!==destination)destination.append(button);}
+  for (const id of modeShortcutIds) {
+    const button = document.getElementById(id);
+    const target = id === 'openDocsHeaderBtn' && document.body.classList.contains('shop-active')
+      ? desktopModeShortcuts : destination;
+    if (button && button.parentElement !== target) target.append(button);
+  }
   document.getElementById('settingsTopShortcuts').hidden=desktop;
 }
 window.addEventListener('resize',updateDesktopModeShortcuts);
@@ -14790,7 +14823,6 @@ function getShopCartEntry(entry) {
 
 function updateShopCartBadge(entries = readShopCart()) {
   const count = document.getElementById('shopCartCount');
-  count.hidden = !entries.length;
   count.textContent = entries.length;
   shopCartButton.setAttribute('aria-label', `Warenkorb öffnen · ${entries.length} Alben`);
 }
@@ -14893,10 +14925,16 @@ function renderShopCart() {
 shopCartButton.addEventListener('click', () => {
   if (!shopCartStorageKey() || shopCartDialog.open) return;
   shopCartStatus.textContent = '';
+  updateShopCartBadge();
   renderShopCart();
   shopCartDialog.showModal();
 });
 document.getElementById('closeShopCartBtn').addEventListener('click', () => shopCartDialog.close());
+window.addEventListener('storage', event => {
+  if (event.key !== shopCartStorageKey() || !shopOverlay.classList.contains('open')) return;
+  updateShopCartBadge();
+  if (shopCartDialog.open) renderShopCart();
+});
 
 
 function openShopMode() {
@@ -14905,6 +14943,7 @@ function openShopMode() {
   if (shopSavedTitle === null) shopSavedTitle = titleEl.textContent;
   titleEl.textContent = currentUsername || '';
   document.body.classList.add('shop-active');
+  updateDesktopModeShortcuts();
   updateShopCartBadge();
   shopModeHeaderButton.classList.add('toggle-active');
   shopModeHeaderButton.setAttribute('aria-expanded', 'true');
@@ -14949,6 +14988,7 @@ function closeShopMode() {
   shopSearchGeneration++;
   clearShopAlbum();
   document.body.classList.remove('shop-active');
+  updateDesktopModeShortcuts();
   shopModeHeaderButton.classList.remove('toggle-active');
   shopModeHeaderButton.setAttribute('aria-expanded', 'false');
   if (shopSavedTitle !== null) document.getElementById('collectionTitleDisplay').textContent = shopSavedTitle;
@@ -15004,21 +15044,75 @@ async function runShopSearch(scannedBarcode = '') {
     setShopMessage(barcode ? `Kein Treffer für Barcode ${barcode}.` : searchBulkImportCandidates.lastError || 'Keine Treffer.');
     return;
   }
-  if (barcode && entries.length === 1) {
-    showShopDetail(entries[0]);
-    return;
-  }
-  setShopMessage(barcode ? `Treffer für Barcode ${barcode}:` : 'Album auswählen:');
-  entries.forEach(entry => {
+  const rows = entries.map(entry => {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'shop-result';
-    card.innerHTML = `${renderShopCover(entry)}<strong>${escapeHtml(getDisplayName(entry.title || ''))}</strong><span>${escapeHtml(getDisplayName(entry.artist || ''))}</span>`;
+    card.innerHTML = `${renderShopCover(entry)}<strong>${escapeHtml(getDisplayName(entry.title || ''))}</strong><span>${escapeHtml(getDisplayName(entry.artist || ''))}</span><span class="shop-result-price"></span>`;
     updateSearchCoverBadges(card,entry);
+    updateShopResultPrice(card,entry);
     card.addEventListener('click', () => showShopDetail(entry, card));
     shopResults.appendChild(card);
+    return {entry,card};
   });
   shopResults.hidden = false;
+  shopPricesLoading = rows.some(({entry}) => entry.source === 'discogs' && entry.discogsResourceUrl);
+  refreshShopPriceFilter();
+  let next = 0;
+  const loadPrices = async () => {
+    while (next < rows.length && generation === shopSearchGeneration) {
+      const {entry,card} = rows[next++];
+      if (entry.source !== 'discogs' || !entry.discogsResourceUrl) continue;
+      try { await loadSearchDiscogsDetails(entry); } catch {}
+      if (generation !== shopSearchGeneration) return;
+      updateSearchCoverBadges(card,entry);
+      updateShopResultPrice(card,entry);
+      if (shopSelectedEntry === entry) updateShopDetailMetadata(entry);
+      refreshShopPriceFilter();
+    }
+  };
+  await Promise.all([loadPrices(),loadPrices()]);
+  if (generation !== shopSearchGeneration) return;
+  shopPricesLoading = false;
+  refreshShopPriceFilter();
+  if (barcode && rows.length === 1 && !rows[0].card.hidden && !shopSelectedEntry) showShopDetail(rows[0].entry);
+
+}
+
+let shopPricesLoading = false;
+
+function getShopPriceLabel(entry) {
+  const price = Number(entry.discogsLowestPrice);
+  if (!(price > 0) || !Number.isFinite(price)) return '';
+  const currency = shopCartCurrency(entry.discogsCurrency);
+  return `ab ${new Intl.NumberFormat('de-DE',{style:'currency',currency}).format(price)}`;
+}
+
+function updateShopResultPrice(card,entry) {
+  const price = getShopPriceLabel(entry);
+  card.dataset.hasPrice = String(Boolean(price));
+  card.querySelector('.shop-result-price').textContent = price || 'Kein Preis';
+}
+
+function refreshShopPriceFilter() {
+  if (shopResults.hidden) return;
+  const rows = [...shopResults.querySelectorAll('.shop-result')];
+  for (const row of rows) row.hidden = shopRequirePrice && row.dataset.hasPrice !== 'true';
+  if (shopSelectedEntry) return;
+  setShopMessage(shopPricesLoading ? 'Discogs-Preise und Editionsdaten werden geladen …'
+    : rows.some(row => !row.hidden) ? 'Album auswählen:' : 'Keine Treffer mit Discogs-Preis.');
+}
+
+function updateShopDetailMetadata(entry) {
+  updateSearchCoverBadges(shopDetail,entry);
+  const price = getShopPriceLabel(entry);
+  const priceEl = shopDetail.querySelector('#shopDetailPrice');
+  priceEl.textContent = price ? `Discogs ${price}` : 'Kein Discogs-Preis verfügbar';
+  const format = formatDiscogsFormats(entry.discogsFormats || entry.album?.discogsFormats);
+  const notes = entry.discogsNotes || '';
+  shopDetail.querySelector('.shop-edition-format').textContent = format;
+  shopDetail.querySelector('.shop-edition-description').textContent = notes;
+  shopDetail.querySelector('.shop-edition-notes').hidden = !format && !notes;
 }
 
 function renderShopCover(entry, detail = false) {
@@ -15038,7 +15132,6 @@ function showShopDetail(entry, result = null) {
   const existing = findMatchingCollectionItems(entry);
   const year = entry.year || entry.album?.year || (entry.album?.releaseDate || '').slice(0, 4);
   const genre = entry.album?.primaryGenreName || (Array.isArray(entry.album?.genre) ? entry.album.genre.join(', ') : '');
-  const price = Number(entry.discogsLowestPrice) > 0 ? `ab ${formatEuro(Number(entry.discogsLowestPrice))}` : '';
   const meta = [year, genre, entry.source === 'discogs' ? 'Discogs' : 'iTunes'].filter(Boolean)
     .map(text => `<span>${escapeHtml(String(text))}</span>`).join('');
   const state = existing.length ? (existing.some(item => item.owned) ? 'Bereits in deiner Sammlung' : 'Bereits auf deiner Wunschliste') : '';
@@ -15048,34 +15141,17 @@ function showShopDetail(entry, result = null) {
       <h3 tabindex="-1">${escapeHtml(getDisplayName(entry.title || ''))}</h3>
       <p>${escapeHtml(getDisplayName(entry.artist || ''))}</p>
       <div class="shop-detail-meta">${meta}</div>
-      <p class="shop-detail-price" id="shopDetailPrice"${price ? '' : ' hidden'}>${price ? `Discogs ${escapeHtml(price)}` : ''}</p>
+      <p class="shop-detail-price" id="shopDetailPrice"></p>
       ${state ? `<p class="shop-detail-status">${state}</p>` : ''}
     </div>
+    <details class="shop-edition-notes" open hidden><summary>Edition und Beschreibung</summary><p class="shop-edition-format"></p><p class="shop-edition-description"></p></details>
     <div class="shop-detail-actions">
       <button type="button" data-shop="listen">▶\uFE0E Anhören</button>
       <button type="button" data-shop="add" class="primary">＋ Zur Wunschliste</button>
       <button type="button" data-shop="cart" title="Zum Warenkorb hinzufügen" aria-label="Zum Warenkorb hinzufügen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 10h11l2-7H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg></button>
     </div>
     <p class="shop-detail-status shop-detail-feedback" id="shopAddStatus" aria-live="polite"></p>`;
-  updateSearchCoverBadges(shopDetail,entry);
-  if (!price && entry.discogsResourceUrl) {
-    fetchDiscogsApi(entry.discogsResourceUrl + (discogsAuthParam() ? '?token=' + encodeURIComponent(getDiscogsToken()) : ''))
-      .then(res => res.json())
-      .then(data => {
-        if (shopSelectedEntry !== entry) return;
-        if (data?.released) entry.discogsReleased = data.released;
-        if (Array.isArray(data?.formats)) entry.discogsFormats = data.formats;
-        updateSearchCoverBadges(shopDetail,entry);
-        if (result?.isConnected) updateSearchCoverBadges(result,entry);
-        const lowest = Number(data?.lowest_price);
-        if (!(lowest > 0)) return;
-        entry.discogsLowestPrice = lowest;
-        const priceEl = document.getElementById('shopDetailPrice');
-        priceEl.textContent = `Discogs ab ${formatEuro(lowest)}`;
-        priceEl.hidden = false;
-      })
-      .catch(() => {});
-  }
+  updateShopDetailMetadata(entry);
   shopDetail.hidden = false;
   shopDetail.parentElement.scrollTop = 0;
   if (!shopDesktopQuery.matches) {
@@ -18206,7 +18282,10 @@ function loadSearchDiscogsDetails(entry, onWait) {
     if (!response.ok) throw new Error(`Discogs-Daten konnten nicht geladen werden (HTTP ${response.status}).`);
     const detail = normalizeDiscogsReleaseDetail(await response.json());
     if (!detail) throw new Error('Discogs hat keine Albumdaten geliefert.');
-    Object.assign(entry, {...detail, cover:detail.cover || entry.cover, discogsResourceUrl:detail.discogsResourceUrl || entry.discogsResourceUrl});
+    Object.assign(entry, {...detail, cover:detail.cover || entry.cover, discogsResourceUrl:detail.discogsResourceUrl || entry.discogsResourceUrl,
+      discogsLowestPrice:detail.discogsLowestPrice ?? entry.discogsLowestPrice,
+      discogsAveragePrice:detail.discogsAveragePrice ?? entry.discogsAveragePrice,
+      discogsCurrency:detail.discogsLowestPrice != null || detail.discogsAveragePrice != null ? detail.discogsCurrency : entry.discogsCurrency || detail.discogsCurrency});
     entry.album = {...entry.album, title:entry.title, artist:entry.artist, year:entry.year, genre:getGenreValues(detail.genre), discogsFormats:detail.discogsFormats};
     return detail;
   })();
