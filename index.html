@@ -25926,17 +25926,17 @@ async function runWeeklySpotifyBackup(view) {
   }
 }
 
-async function withWeeklySpotifyAction(action) {
+async function withWeeklySpotifyAction(action, status = weeklySpotifyStatus) {
   const view = weeklySpotifyView;
   if (!view || view.busy) return;
   if (view.preview) {
-    weeklySpotifyStatus.textContent = 'Lokale Vorschau. Spotify-Abfragen und das Speichern sind hier deaktiviert.';
+    status.textContent = 'Lokale Vorschau. Spotify-Abfragen und das Speichern sind hier deaktiviert.';
     return;
   }
   setWeeklySpotifyBusy(view,true);
   try { await action(view); }
   catch (error) {
-    if (isWeeklySpotifyViewActive(view)) weeklySpotifyStatus.textContent = error.message || 'Spotify-Backup fehlgeschlagen.';
+    if (isWeeklySpotifyViewActive(view)) status.textContent = error.message || 'Spotify-Backup fehlgeschlagen.';
   } finally { if (isWeeklySpotifyViewActive(view)) setWeeklySpotifyBusy(view,false); }
 }
 
@@ -25993,19 +25993,32 @@ function weeklyQueueTrack(track) {
 
 async function readWeeklyQueueBatch(view, expectedUri) {
   assertCloudAccount(view.uid,view.epoch);
-  const queue = await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player/queue');
-  const following = Array.isArray(queue.queue) ? queue.queue : [];
-  assertCloudAccount(view.uid,view.epoch);
-  const player = await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player');
-  const context = /^spotify:playlist:[A-Za-z0-9]{22}$/.test(player.context?.uri || '') ? player.context.uri : '';
-  if (!weeklyQueueTrack(queue.currently_playing) || queue.currently_playing.uri !== player.item?.uri
-    || (expectedUri && expectedUri !== player.item?.uri)) {
-    throw new Error('Spotify spielt gerade keinen stabilen Titel ab. Warte kurz und lies die Queue erneut.');
+  const endpoint = 'https://api.spotify.com/v1/me/player/queue';
+  let queue = await requestSpotifyPlaylistApi(endpoint);
+  if (expectedUri && queue.currently_playing?.uri !== expectedUri) {
+    await new Promise(resolve => setTimeout(resolve,700));
+    assertCloudAccount(view.uid,view.epoch);
+    queue = await requestSpotifyPlaylistApi(endpoint);
+    if (queue.currently_playing?.uri !== expectedUri) {
+      throw new Error('Spotify hat den neuen Titel noch nicht in der Warteschlange bestätigt.');
+    }
   }
-  const jumpBlocked = !context ? 'Spotify meldet gerade keine laufende Playlist.'
+  const following = Array.isArray(queue.queue) ? queue.queue : [];
+  const current = weeklyQueueTrack(queue.currently_playing) ? [queue.currently_playing] : [];
+  const tracks = [...current,...following.filter(weeklyQueueTrack)];
+  if (!tracks.length) throw new Error('Die Spotify-Warteschlange enthält keine Songs. Starte den Mix in Spotify und versuche es erneut.');
+  assertCloudAccount(view.uid,view.epoch);
+  const player = await requestSpotifyPlaylistApi('https://api.spotify.com/v1/me/player').catch(error => {
+    if (expectedUri) throw error;
+    return null;
+  });
+  const context = /^spotify:playlist:[A-Za-z0-9]{22}$/.test(player?.context?.uri || '') ? player.context.uri : '';
+  const jumpBlocked = !player ? 'Der Wiedergabestatus ist gerade nicht verfügbar.'
+    : !context ? 'Spotify meldet gerade keine laufende Playlist.'
+    : current[0]?.uri !== player.item?.uri || !current.length ? 'Spotify meldet für die Warteschlange und das aktive Gerät unterschiedliche Titel. Lies die Warteschlange erneut, um automatisch weiterzuspringen.'
     : player.shuffle_state !== false || player.repeat_state !== 'off' ? 'Schalte Shuffle und Wiederholen aus.'
     : '';
-  return {context, tracks:[queue.currently_playing,...following.filter(weeklyQueueTrack)], followingCount:following.length,
+  return {context, tracks, followingCount:following.length, includesCurrent:current.length>0,
     canJump: !jumpBlocked && following.length > 0, jumpBlocked};
 }
 
@@ -26015,8 +26028,8 @@ document.getElementById('weeklyQueueCapture').addEventListener('click',() => voi
   weeklyQueueStatus.textContent = 'Lese die Spotify-Warteschlange …';
   const batch = await readWeeklyQueueBatch(view);
   if (!isWeeklySpotifyViewActive(view)) return;
-  const {tracks,followingCount,context,canJump,jumpBlocked} = batch;
-  const message = `${tracks.length} Titel erkannt, inklusive des laufenden Titels. Spotify lieferte ${followingCount} Folgetitel. Prüfe die Liste auf fremde Songs.`;
+  const {tracks,followingCount,context,canJump,jumpBlocked,includesCurrent} = batch;
+  const message = `${tracks.length} Titel erkannt${includesCurrent ? ', inklusive des laufenden Titels' : ''}. Spotify lieferte ${followingCount} Folgetitel. Prüfe die Liste auf fremde Songs.`;
   view.queueTest = {tracks,context,canContinue:canJump && tracks.length>1,message};
   renderWeeklyQueueTest(view.queueTest);
   if (followingCount === 20 && jumpBlocked) weeklyQueueStatus.textContent = `${message} ${jumpBlocked}`;
@@ -26028,7 +26041,7 @@ document.getElementById('weeklyQueueCapture').addEventListener('click',() => voi
         `${message} Automatischer Sprung fehlgeschlagen: ${error.message}`;
     }
   }
-}));
+}, weeklyQueueStatus));
 
 async function extendWeeklyQueueTest(view) {
   const test = view.queueTest;
@@ -26060,7 +26073,7 @@ async function extendWeeklyQueueTest(view) {
   test.message = `${test.tracks.length} Titel in der Vorschau · ${more.length} neu. Prüfe die Liste vor dem Übernehmen.`;
   renderWeeklyQueueTest(test);
 }
-weeklyQueueContinue.addEventListener('click',() => void withWeeklySpotifyAction(extendWeeklyQueueTest));
+weeklyQueueContinue.addEventListener('click',() => void withWeeklySpotifyAction(extendWeeklyQueueTest, weeklyQueueStatus));
 
 weeklyQueueUse.addEventListener('click',() => void withWeeklySpotifyAction(async view => {
   if (!view.queueTest?.tracks.length) return;
