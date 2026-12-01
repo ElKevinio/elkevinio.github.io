@@ -14151,8 +14151,6 @@ function getWashQueueAcrossCompartments() {
     .sort((first, second) => {
       const dateA = first.item.lastWashed || '';
       const dateB = second.item.lastWashed || '';
-      if (!dateA && dateB) return 1;
-      if (dateA && !dateB) return -1;
       return dateA.localeCompare(dateB)
         || (storageIndex.get(String(first.item.id)) ?? first.index)
           - (storageIndex.get(String(second.item.id)) ?? second.index);
@@ -14169,8 +14167,6 @@ function getWashQueue(shelfId, compartmentNumber) {
     .sort((a, b) => {
       const dateA = a.item.lastWashed || '';
       const dateB = b.item.lastWashed || '';
-      if (!dateA && dateB) return 1;
-      if (dateA && !dateB) return -1;
       return dateA.localeCompare(dateB) || a.index - b.index;
     })
     .map(entry => entry.item);
