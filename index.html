@@ -12442,6 +12442,8 @@ function updateViewingInfo() {
   if (editCollectionTitleBtn) editCollectionTitleBtn.hidden = !viewingOwnCollection;
   const refreshDiscogsInfoBtn = document.getElementById('refreshDiscogsInfoBtn');
   if (refreshDiscogsInfoBtn) refreshDiscogsInfoBtn.hidden = !viewingOwnCollection;
+  const reviewLegacyVinylBtn = document.getElementById('reviewLegacyVinylBtn');
+  if (reviewLegacyVinylBtn) reviewLegacyVinylBtn.style.display = viewingOwnCollection ? 'inline-flex' : 'none';
   const cloudSyncIndicator = document.getElementById('cloudSyncIndicator');
   if (cloudSyncIndicator) cloudSyncIndicator.hidden = !currentUid || !viewingOwnCollection;
   // Hide the small viewing info label; user details belong into the user menu only
@@ -12451,14 +12453,12 @@ function updateViewingInfo() {
     showOwnCollectionBtn.style.display = 'none';
     if (viewStorageBtn) viewStorageBtn.style.display = 'inline-flex';
     document.getElementById('manageShelvesBtn').style.display = 'inline-flex';
-    document.getElementById('reviewLegacyVinylBtn').style.display = 'inline-flex';
     userListHint.textContent = 'Wähle hier einen anderen Benutzer, um seine Sammlung anzusehen oder zu importieren.';
   } else {
     showOwnCollectionBtn.style.display = 'inline-flex';
     if (activeView === 'storage') setView(viewBeforeStorage);
     if (viewStorageBtn) viewStorageBtn.style.display = 'none';
     document.getElementById('manageShelvesBtn').style.display = 'none';
-    document.getElementById('reviewLegacyVinylBtn').style.display = 'none';
     userListHint.textContent = 'Diese Liste ist schreibgeschützt. Importiere sie in deine eigene Sammlung, um sie zu bearbeiten.';
   }
   updateCloudSyncIndicator();
@@ -15853,7 +15853,7 @@ document.getElementById('vordleExcludeCollection').addEventListener('change', ()
   vordle.reset();
   saveCloudDataDebounced();
 });
-document.getElementById('reviewLegacyVinylBtn').addEventListener('click', () => {
+document.getElementById('reviewLegacyVinylBtn')?.addEventListener('click', () => {
   settingsPanel.classList.remove('open');
   startLegacyVinylReview();
 });
