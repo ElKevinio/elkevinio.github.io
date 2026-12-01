@@ -4993,7 +4993,7 @@ const startupAccentColor = (() => {
   .settings-price-refresh-status > span { position:relative; z-index:0; }
   .settings-price-refresh-status[hidden] { display:none; }
   .settings-price-refresh-status button { flex:0 0 auto; min-height:28px; padding:4px 8px; font-size:11px; }
-  #cancelDiscogsPriceRefreshBtn[hidden] { display:none; }
+  #cancelDiscogsInfoRefreshBtn[hidden] { display:none; }
   .settings-price-refresh-action { display:flex; align-items:stretch; }
   .fix-entry-action, .settings-price-refresh-action { display:flex; align-items:stretch; min-width:0; }
   .fix-entry-action > button, .settings-price-refresh-action > button { width:100%; min-width:0; }
@@ -8734,9 +8734,9 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <span>Lagerorte</span>
             </button>
             <div class="settings-price-refresh-action">
-              <button type="button" id="refreshDiscogsPricesBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Discogs-Preise bei allen verknüpften Alben aktualisieren">
+              <button type="button" id="refreshDiscogsInfoBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Fehlende Discogs-Daten ergänzen und Preise sowie RPM aktualisieren">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>Preise aktualisieren</span>
+                <span>Infos aktualisieren</span>
               </button>
             </div>
             <div class="fix-entry-action">
@@ -8745,14 +8745,6 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
                 <span>Eintrag fixen</span>
               </button>
             </div>
-            <button type="button" id="refreshDiscogsGenresBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Genres und Stile aus allen gespeicherten Discogs-Links neu einlesen">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-              <span>Genres &amp; Stile aktualisieren</span>
-            </button>
-            <button type="button" id="reviewLegacyVinylBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Alben ohne neues Vinyl-Design nacheinander gestalten">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-              <span>Vinyl-Farben durchgehen</span>
-            </button>
             <button type="button" id="openDocsBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Anleitung zu allen Feldern und Funktionen">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 8h6M9 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>Hilfe &amp; Doku</span>
@@ -8762,9 +8754,9 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <span>Besessene Alben durchgehen</span>
             </button>
           </div>
-          <div class="settings-price-refresh-status" id="discogsPriceRefreshStatus" role="status" aria-live="polite" hidden>
-            <span id="discogsPriceRefreshMessage"></span>
-            <button type="button" id="cancelDiscogsPriceRefreshBtn" hidden>Abbrechen</button>
+          <div class="settings-price-refresh-status" id="discogsInfoRefreshStatus" role="status" aria-live="polite" hidden>
+            <span id="discogsInfoRefreshMessage"></span>
+            <button type="button" id="cancelDiscogsInfoRefreshBtn" hidden>Abbrechen</button>
           </div>
           <hr class="settings-divider">
 
@@ -8968,6 +8960,13 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
           <option value="EP">EP</option>
           <option value="10 Inch">10 Inch</option>
           <option value="CD">CD</option>
+        </select></label>
+        <label class="editor-select-field"><span>RPM</span><select id="fVinylRpm">
+          <option value="">Automatisch</option>
+          <option value="16">16⅔ RPM</option>
+          <option value="33">33⅓ RPM</option>
+          <option value="45">45 RPM</option>
+          <option value="78">78 RPM</option>
         </select></label>
         <label class="editor-select-field"><span>Zustand</span><select id="fCondition">
           <option value="Neu">Neu</option>
@@ -9687,7 +9686,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
 <li><b>Exportieren / Importieren</b>: Sammlung als JSON sichern und wiederherstellen.</li>
 <li><b>Akzentfarbe</b>: Farbe der Oberfläche.</li>
 <li><b>Eintrag fixen</b>: prüft zuerst lokal Tracklist, lateinische Buchstaben in Albumtitel und Interpret sowie den Preis. Zahlen und Satzzeichen allein gelten nicht als fehlende lateinische Schreibweise. Nur unvollständige Einträge werden in die Discogs-Warteschlange aufgenommen. Beim Start wählst du „Alle“ oder „Im Besitz“; lateinische Titelvarianten können ergänzt werden. Tracklist-Titel werden nicht als Übersetzungen geprüft.</li>
-<li><b>Preise aktualisieren</b>: fragt alle Discogs-verknüpften Alben in Besitz und Wunschliste nacheinander neu ab. Manuelle Preise bleiben unverändert; die Anfragen werden zum Schutz des Discogs-Limits gedrosselt.</li>
+<li><b>Infos aktualisieren</b> ergänzt fehlende Discogs-Daten, fügt fehlende Genres und Stile hinzu und aktualisiert automatische Preise und RPM. Die Ergebnisse werden am Ende gemeinsam gespeichert.</li>
 <li><b>Lagerorte</b>: Regale/Fächer verwalten.</li>
 <li><b>Vinyl-Farben durchgehen</b>: Alben ohne neues Vinyl-Design nacheinander gestalten.</li>
 <li><b>Besessene Alben durchgehen</b>: alle Alben im Besitz nacheinander im Editor öffnen (Eintragsnummer, vor/zurück).</li>
@@ -12441,10 +12440,8 @@ function updateViewingInfo() {
     : `Besitzt ${viewedUsername || 'Nutzer'}`;
   const editCollectionTitleBtn = document.getElementById('editCollectionTitleBtn');
   if (editCollectionTitleBtn) editCollectionTitleBtn.hidden = !viewingOwnCollection;
-  const refreshDiscogsPricesBtn = document.getElementById('refreshDiscogsPricesBtn');
-  if (refreshDiscogsPricesBtn) refreshDiscogsPricesBtn.hidden = !viewingOwnCollection;
-  const refreshDiscogsGenresBtn = document.getElementById('refreshDiscogsGenresBtn');
-  if (refreshDiscogsGenresBtn) refreshDiscogsGenresBtn.hidden = !viewingOwnCollection;
+  const refreshDiscogsInfoBtn = document.getElementById('refreshDiscogsInfoBtn');
+  if (refreshDiscogsInfoBtn) refreshDiscogsInfoBtn.hidden = !viewingOwnCollection;
   const cloudSyncIndicator = document.getElementById('cloudSyncIndicator');
   if (cloudSyncIndicator) cloudSyncIndicator.hidden = !currentUid || !viewingOwnCollection;
   // Hide the small viewing info label; user details belong into the user menu only
@@ -12822,10 +12819,8 @@ async function enrichDiscogsPriceForItem(item) {
   }
 }
 
-let discogsPriceRefreshRunning = false;
-let cancelDiscogsPriceRefresh = false;
-let discogsGenreRefreshRunning = false;
-let cancelDiscogsGenreRefresh = false;
+let discogsInfoRefreshRunning = false;
+let cancelDiscogsInfoRefresh = false;
 let discogsRefreshStatusTimer = null;
 let discogsRefreshStatusDismissed = false;
 
@@ -12842,9 +12837,9 @@ function dismissDiscogsRefreshStatus() {
   clearTimeout(discogsRefreshStatusTimer);
   discogsRefreshStatusTimer = null;
   discogsRefreshStatusDismissed = true;
-  const status = document.getElementById('discogsPriceRefreshStatus');
+  const status = document.getElementById('discogsInfoRefreshStatus');
   if (status) status.hidden = true;
-  if (!discogsPriceRefreshRunning && !discogsGenreRefreshRunning) {
+  if (!discogsInfoRefreshRunning) {
     discogsRefreshProgressPercent = null;
     discogsRefreshIsActive = false;
     updateCloudSyncIndicator();
@@ -12865,323 +12860,183 @@ function scheduleDiscogsRefreshStatusDismissal() {
 }
 
 function getDiscogsRefreshResourceUrl(item) {
-  try {
-    const url = new URL(item.discogsResourceUrl);
-    if (url.hostname !== 'api.discogs.com' || !/^\/(releases|masters)\/\d+\/?$/.test(url.pathname)) return '';
-    url.searchParams.delete('token');
-    return url.href;
-  } catch (error) {
-    return '';
-  }
+  const link = parseDiscogsInput(item.discogsResourceUrl);
+  return link?.type === 'release' || link?.type === 'master'
+    ? `https://api.discogs.com/${link.type}s/${link.id}`
+    : '';
 }
 
 function waitForDiscogsRefresh(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
-async function refreshDiscogsPrices() {
-  if (discogsPriceRefreshRunning || discogsGenreRefreshRunning) return;
-  if (!viewingOwnCollection || !currentUid) {
-    await showAlert('Bitte öffne deine eigene Sammlung, um Discogs-Preise zu aktualisieren.');
-    return;
+function mergeDiscogsRefreshInfo(item, {raw, detail, isRelease}, checkedAt) {
+  const updated = {...item};
+  const missing = value => value == null || (typeof value === 'string' && !value.trim())
+    || (Array.isArray(value) && !value.length);
+  for (const [field, value] of Object.entries({
+    title: detail.title, artist: detail.artist, artistLatin: detail.artistLatin,
+    coverUrl: detail.cover, tracklist: detail.tracklist,
+    discogsReleased: detail.discogsReleased, discogsCountry: detail.discogsCountry,
+    discogsLabels: detail.discogsLabels, discogsFormats: detail.discogsFormats,
+    discogsNotes: detail.discogsNotes
+  })) {
+    if (missing(item[field]) && !missing(value)) updated[field] = value;
+  }
+  if ((missing(item.year) || Number(item.year) === 0) && Number(detail.year) > 0) updated.year = detail.year;
+  if (missing(item.releaseType) && detail.discogsFormats.length) {
+    updated.releaseType = inferReleaseTypeFromAlbum(detail);
+  }
+  const existingGenres = getGenreValues(item.genre);
+  const genres = mergeDiscogsGenres(existingGenres, detail.genre);
+  if (genres.length > existingGenres.length) {
+    const existing = typeof item.genre === 'string' && existingGenres.length ? item.genre : existingGenres.join(', ');
+    updated.genre = [existing, ...genres.slice(existingGenres.length)].filter(Boolean).join(', ');
   }
 
-  const groupedItems = new Map();
-  let skipped = 0;
-  for (const item of ownCollection) {
-    if (!item.discogsResourceUrl) continue;
-    const url = getDiscogsRefreshResourceUrl(item);
-    if (!url) {
-      skipped++;
-      continue;
-    }
-    if (!groupedItems.has(url)) groupedItems.set(url, []);
-    groupedItems.get(url).push(item);
+  if (isRelease) {
+    const speed = readDiscogsVinylSpeeds(detail.discogsFormats);
+    if (speed.speeds.length) updated.discogsVinylSpeed = speed;
   }
 
-  const requests = [...groupedItems.entries()];
-  if (!requests.length) {
-    await showAlert('Keine automatisch gepflegten Preise mit gültiger Discogs-API-URL gefunden.');
-    return;
+  if (!item.priceManual) {
+    const hasLowest = Object.hasOwn(raw, 'lowest_price');
+    const hasAverage = Object.hasOwn(raw, 'average_price');
+    const currency = raw.currency || raw.community?.currency;
+    if (hasLowest) updated.discogsLowestPrice = detail.discogsLowestPrice > 0 ? detail.discogsLowestPrice : null;
+    if (hasAverage) updated.discogsAveragePrice = detail.discogsAveragePrice > 0 ? detail.discogsAveragePrice : null;
+    if (currency) updated.discogsCurrency = currency;
+    if (hasLowest || hasAverage) updated.discogsPriceCheckedAt = checkedAt;
   }
-
-  const delay = getDiscogsToken() ? 1100 : 2500;
-  const estimatedMinutes = Math.ceil(Math.max(0, requests.length - 1) * delay / 60000);
-  const confirmed = await showConfirm(
-    `${requests.length} verschiedene Discogs-URLs für ${[...groupedItems.values()].reduce((sum, items) => sum + items.length, 0)} Alben werden nacheinander abgefragt. Manuell gesetzte Preise bleiben unverändert.${skipped ? ` ${skipped} ungültige oder nicht unterstützte URLs werden übersprungen.` : ''} Geschätzte Mindestdauer: etwa ${estimatedMinutes} Min.${getDiscogsToken() ? ' Mit Token maximal ungefähr 55 Anfragen pro Minute.' : ' Ohne Token maximal ungefähr 24 Anfragen pro Minute.'}`,
-    { confirmLabel: 'Aktualisieren', cancelLabel: 'Abbrechen' }
-  );
-  if (!confirmed) return;
-
-  const status = document.getElementById('discogsPriceRefreshStatus');
-  const message = document.getElementById('discogsPriceRefreshMessage');
-  const cancelButton = document.getElementById('cancelDiscogsPriceRefreshBtn');
-  const refreshButton = document.getElementById('refreshDiscogsPricesBtn');
-  const genreRefreshButton = document.getElementById('refreshDiscogsGenresBtn');
-  let successfulRequests = 0;
-  let updatedAlbums = 0;
-  let failedRequests = 0;
-  let stoppedForAuthError = false;
-  const failureExamples = [];
-
-  beginCollectionCloudBulk();
-  discogsPriceRefreshRunning = true;
-  cancelDiscogsPriceRefresh = false;
-  discogsRefreshStatusDismissed = false;
-  clearTimeout(discogsRefreshStatusTimer);
-  updateDiscogsRefreshProgress(status, 0, requests.length, true);
-  refreshButton.disabled = true;
-  genreRefreshButton.disabled = true;
-  cancelButton.disabled = false;
-  cancelButton.hidden = false;
-  status.hidden = false;
-
-  try {
-    for (let index = 0; index < requests.length; index++) {
-      if (cancelDiscogsPriceRefresh) break;
-      const [resourceUrl, items] = requests[index];
-      updateDiscogsRefreshProgress(status, index, requests.length, true);
-      message.textContent = `Discogs-Preise: Anfrage ${index + 1} von ${requests.length} …`;
-      const url = new URL(resourceUrl);
-      const token = getDiscogsToken();
-      if (token) url.searchParams.set('token', token);
-
-      try {
-        let response = await fetchDiscogsApi(url.href, {refresh:true});
-        if (response.status === 429) {
-          const retryAfter = response.headers.get('Retry-After');
-          const retryDelay = retryAfter && Number.isFinite(Number(retryAfter))
-            ? Number(retryAfter) * 1000
-            : retryAfter
-              ? Math.max(0, Date.parse(retryAfter) - Date.now())
-              : 60000;
-          message.textContent = `Discogs-Limit erreicht. Warte ${Math.ceil(retryDelay / 1000)} Sekunden und versuche es erneut …`;
-          await waitForDiscogsRefresh(Math.min(Math.max(retryDelay, 1000), 120000));
-          if (cancelDiscogsPriceRefresh) break;
-          response = await fetchDiscogsApi(url.href, {refresh:true});
-        }
-        if (!response.ok) {
-          failedRequests++;
-          failureExamples.push(`${response.status} bei ${resourceUrl}`);
-          if (response.status === 401 || response.status === 403) {
-            stoppedForAuthError = true;
-            break;
-          }
-        } else {
-          const data = await response.json();
-          const hasLowestPrice = Object.prototype.hasOwnProperty.call(data, 'lowest_price');
-          const hasAveragePrice = Object.prototype.hasOwnProperty.call(data, 'average_price');
-          const hasCurrency = !!(data.currency || data.community?.currency);
-          if (hasLowestPrice) {
-            const value = Number(data.lowest_price);
-            for (const item of items) {
-              if (!item.priceManual) item.discogsLowestPrice = Number.isFinite(value) && value > 0 ? value : null;
-            }
-          }
-          if (hasAveragePrice) {
-            const value = Number(data.average_price);
-            for (const item of items) item.discogsAveragePrice = Number.isFinite(value) && value > 0 ? value : null;
-          }
-          if (hasCurrency) {
-            const currency = data.currency || data.community.currency;
-            for (const item of items) item.discogsCurrency = currency;
-          }
-          for (const item of items) item.discogsPriceCheckedAt = new Date().toISOString();
-          updatedAlbums += items.length;
-          successfulRequests++;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(ownCollection));
-          persistPendingCloudSnapshot();
-        }
-      } catch (error) {
-        failedRequests++;
-        failureExamples.push(error instanceof Error ? error.message : String(error));
-        console.error('Discogs-Preisaktualisierung: Anfrage fehlgeschlagen.', error);
-      }
-
-      updateDiscogsRefreshProgress(status, index + 1, requests.length, true);
-      if (index < requests.length - 1 && !cancelDiscogsPriceRefresh && !stoppedForAuthError) {
-        await waitForDiscogsRefresh(delay);
-      }
-    }
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ownCollection));
-    if (successfulRequests) renderCollection();
-    if (successfulRequests) saveCloudDataDebounced();
-    const cancelled = cancelDiscogsPriceRefresh;
-    const summary = `${cancelled ? 'Aktualisierung abgebrochen.' : stoppedForAuthError ? 'Wegen eines Discogs-Authentifizierungsfehlers angehalten.' : 'Aktualisierung abgeschlossen.'} ${successfulRequests} von ${requests.length} Anfragen erfolgreich; Preise bei ${updatedAlbums} Alben geprüft.${failedRequests ? ` ${failedRequests} Anfragen fehlgeschlagen.` : ''}${skipped ? ` ${skipped} ungültige oder nicht unterstützte URLs übersprungen.` : ''}${successfulRequests ? ' Änderungen werden automatisch mit Firebase synchronisiert.' : ''}${failureExamples.length ? ` Beispiel: ${failureExamples[0]}` : ''}`;
-    message.textContent = summary;
-    updateDiscogsRefreshProgress(status, successfulRequests + failedRequests, requests.length, false);
-    scheduleDiscogsRefreshStatusDismissal();
-  } catch (error) {
-    console.error('Discogs-Preisaktualisierung wurde unerwartet unterbrochen.', error);
-    if (successfulRequests) saveCloudDataDebounced();
-    message.textContent = `Aktualisierung unterbrochen: ${error instanceof Error ? error.message : String(error)}. Bisherige Änderungen sind lokal gespeichert.${successfulRequests ? ' Die Synchronisierung mit Firebase läuft automatisch weiter.' : ''}`;
-    updateDiscogsRefreshProgress(status, successfulRequests + failedRequests, requests.length, false);
-    scheduleDiscogsRefreshStatusDismissal();
-  } finally {
-    discogsPriceRefreshRunning = false;
-    endCollectionCloudBulk();
-    refreshButton.disabled = false;
-    genreRefreshButton.disabled = false;
-    cancelButton.hidden = true;
-    if (status.hidden) clearTimeout(discogsRefreshStatusTimer);
-  }
+  return updated;
 }
 
-const refreshDiscogsPricesBtn = document.getElementById('refreshDiscogsPricesBtn');
-if (refreshDiscogsPricesBtn) refreshDiscogsPricesBtn.addEventListener('click', refreshDiscogsPrices);
-const cancelDiscogsPriceRefreshBtn = document.getElementById('cancelDiscogsPriceRefreshBtn');
-if (cancelDiscogsPriceRefreshBtn) {
-  cancelDiscogsPriceRefreshBtn.addEventListener('click', () => {
-    if (discogsPriceRefreshRunning) cancelDiscogsPriceRefresh = true;
-    else if (discogsGenreRefreshRunning) cancelDiscogsGenreRefresh = true;
-    else return;
-    cancelDiscogsPriceRefreshBtn.disabled = true;
-    document.getElementById('discogsPriceRefreshMessage').textContent = 'Wird nach der laufenden Anfrage abgebrochen …';
-  });
-}
-
-async function refreshDiscogsGenresAndStyles() {
-  if (discogsPriceRefreshRunning || discogsGenreRefreshRunning) return;
+async function refreshDiscogsInfo() {
+  if (discogsInfoRefreshRunning) return;
   if (!viewingOwnCollection || !currentUid) {
-    await showAlert('Bitte öffne deine eigene Sammlung, um Discogs-Genres und -Stile zu aktualisieren.');
+    await showAlert('Bitte öffne deine eigene Sammlung, um Discogs-Infos zu aktualisieren.');
     return;
   }
 
+  const uid = currentUid, epoch = cloudAccountEpoch;
   const groupedItems = new Map();
-  let withoutUrl = 0;
-  let invalidUrl = 0;
   for (const item of ownCollection) {
-    if (!item.discogsResourceUrl) {
-      withoutUrl++;
-      continue;
-    }
     const url = getDiscogsRefreshResourceUrl(item);
-    if (!url) {
-      invalidUrl++;
-      continue;
-    }
-    if (!groupedItems.has(url)) groupedItems.set(url, []);
-    groupedItems.get(url).push(item);
+    if (!url) continue;
+    if (!groupedItems.has(url)) groupedItems.set(url, new Set());
+    groupedItems.get(url).add(String(item.id));
   }
   const requests = [...groupedItems.entries()];
   if (!requests.length) {
-    await showAlert('Keine gültigen Discogs-Links zum Aktualisieren von Genres und Stilen gefunden.');
+    await showAlert('Keine gültigen Discogs-Links zum Aktualisieren gefunden.');
     return;
   }
 
-  const delay = getDiscogsToken() ? 1100 : 2500;
-  const itemCount = [...groupedItems.values()].reduce((sum, items) => sum + items.length, 0);
-  const estimatedMinutes = Math.ceil(Math.max(0, requests.length - 1) * delay / 60000);
+  const token = getDiscogsToken();
+  const delay = token ? 1100 : 2500;
+  const estimatedMinutes = Math.ceil((requests.length - 1) * delay / 60000);
   const confirmed = await showConfirm(
-    `${requests.length} verschiedene Discogs-Links für ${itemCount} Einträge werden nacheinander abgefragt. Vorhandene Genre-Einträge bleiben erhalten; gefundene Stile werden ergänzt.${withoutUrl ? ` ${withoutUrl} Einträge ohne Discogs-Link werden übersprungen.` : ''}${invalidUrl ? ` ${invalidUrl} ungültige Links werden übersprungen.` : ''} Geschätzte Mindestdauer: etwa ${estimatedMinutes} Min.${getDiscogsToken() ? ' Mit Token maximal ungefähr 55 Anfragen pro Minute.' : ' Ohne Token maximal ungefähr 24 Anfragen pro Minute.'}`,
-    { confirmLabel: 'Aktualisieren', cancelLabel: 'Abbrechen' }
+    `${requests.length} Discogs-Links werden nacheinander abgefragt. Fehlende Angaben werden ergänzt, automatische Preise und RPM aktualisiert. Geschätzte Mindestdauer: etwa ${estimatedMinutes} Min.`,
+    {confirmLabel:'Aktualisieren', cancelLabel:'Abbrechen'}
   );
-  if (!confirmed) return;
+  if (!confirmed || discogsInfoRefreshRunning || !viewingOwnCollection || !isCloudSession(uid, epoch)) return;
 
-  const status = document.getElementById('discogsPriceRefreshStatus');
-  const message = document.getElementById('discogsPriceRefreshMessage');
-  const cancelButton = document.getElementById('cancelDiscogsPriceRefreshBtn');
-  const refreshButton = document.getElementById('refreshDiscogsGenresBtn');
-  const priceButton = document.getElementById('refreshDiscogsPricesBtn');
-  let successfulRequests = 0;
-  let updatedEntries = 0;
+  const status = document.getElementById('discogsInfoRefreshStatus');
+  const message = document.getElementById('discogsInfoRefreshMessage');
+  const cancelButton = document.getElementById('cancelDiscogsInfoRefreshBtn');
+  const refreshButton = document.getElementById('refreshDiscogsInfoBtn');
+  const results = new Map();
   let failedRequests = 0;
   let stoppedForAuthError = false;
-  const failureExamples = [];
 
   beginCollectionCloudBulk();
-  discogsGenreRefreshRunning = true;
-  cancelDiscogsGenreRefresh = false;
+  discogsInfoRefreshRunning = true;
+  cancelDiscogsInfoRefresh = false;
   discogsRefreshStatusDismissed = false;
   clearTimeout(discogsRefreshStatusTimer);
-  updateDiscogsRefreshProgress(status, 0, requests.length, true);
   refreshButton.disabled = true;
-  priceButton.disabled = true;
   cancelButton.disabled = false;
   cancelButton.hidden = false;
   status.hidden = false;
+  updateDiscogsRefreshProgress(status, 0, requests.length, true);
 
+  const shouldStop = () => cancelDiscogsInfoRefresh || !isCloudSession(uid, epoch);
   try {
-    for (let index = 0; index < requests.length; index++) {
-      if (cancelDiscogsGenreRefresh) break;
-      const [resourceUrl, items] = requests[index];
-      updateDiscogsRefreshProgress(status, index, requests.length, true);
-      message.textContent = `Discogs-Genres & Stile: Anfrage ${index + 1} von ${requests.length} …`;
+    for (let index = 0; index < requests.length && !shouldStop(); index++) {
+      const [resourceUrl, ids] = requests[index];
       const url = new URL(resourceUrl);
-      const token = getDiscogsToken();
       if (token) url.searchParams.set('token', token);
-
+      message.textContent = `Discogs-Infos: Anfrage ${index + 1} von ${requests.length} …`;
       try {
         let response = await fetchDiscogsApi(url.href, {refresh:true});
-        if (response.status === 429) {
+        if (response.status === 429 && !shouldStop()) {
           const retryAfter = response.headers.get('Retry-After');
-          const retryDelay = retryAfter && Number.isFinite(Number(retryAfter))
-            ? Number(retryAfter) * 1000
-            : retryAfter
-              ? Math.max(0, Date.parse(retryAfter) - Date.now())
-              : 60000;
-          message.textContent = `Discogs-Limit erreicht. Warte ${Math.ceil(retryDelay / 1000)} Sekunden und versuche es erneut …`;
-          await waitForDiscogsRefresh(Math.min(Math.max(retryDelay, 1000), 120000));
-          if (cancelDiscogsGenreRefresh) break;
+          const retryTime = retryAfter && Number.isFinite(Number(retryAfter))
+            ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+          const retryDelay = Number.isFinite(retryTime) ? Math.min(Math.max(retryTime, 1000), 120000) : 60000;
+          message.textContent = `Discogs-Limit erreicht. Neuer Versuch in ${Math.ceil(retryDelay / 1000)} Sekunden …`;
+          await waitForDiscogsRefresh(retryDelay);
+          if (shouldStop()) break;
           response = await fetchDiscogsApi(url.href, {refresh:true});
         }
-        if (!response.ok) {
-          failedRequests++;
-          failureExamples.push(`${response.status} bei ${resourceUrl}`);
-          if (response.status === 401 || response.status === 403) {
-            stoppedForAuthError = true;
-            break;
-          }
+        if (response.ok) {
+          const raw = await response.json();
+          const detail = normalizeDiscogsReleaseDetail(raw);
+          if (detail) results.set(resourceUrl, {ids, raw, detail, isRelease:url.pathname.startsWith('/releases/')});
+          else failedRequests++;
         } else {
-          const data = await response.json();
-          const discogsGenres = Array.isArray(data.genres) ? data.genres : [];
-          const discogsStyles = Array.isArray(data.styles) ? data.styles : [];
-          for (const item of items) {
-            const existing = getGenreValues(item.genre);
-            item.genre = mergeDiscogsGenres(existing, [...discogsGenres, ...discogsStyles]).join(', ');
-            if (discogsGenres.length || discogsStyles.length) updatedEntries++;
-          }
-          successfulRequests++;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(ownCollection));
-          persistPendingCloudSnapshot();
+          failedRequests++;
+          stoppedForAuthError = response.status === 401 || response.status === 403;
         }
-      } catch (error) {
+      } catch {
         failedRequests++;
-        failureExamples.push(error instanceof Error ? error.message : String(error));
-        console.error('Discogs-Genre-/Stilaktualisierung: Anfrage fehlgeschlagen.', error);
       }
-
       updateDiscogsRefreshProgress(status, index + 1, requests.length, true);
-      if (index < requests.length - 1 && !cancelDiscogsGenreRefresh && !stoppedForAuthError) {
-        await waitForDiscogsRefresh(delay);
-      }
+      if (stoppedForAuthError) break;
+      if (index < requests.length - 1 && !shouldStop()) await waitForDiscogsRefresh(delay);
     }
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ownCollection));
-    if (successfulRequests) renderCollection();
-    if (successfulRequests) saveCloudDataDebounced();
-    const cancelled = cancelDiscogsGenreRefresh;
-    message.textContent = `${cancelled ? 'Aktualisierung abgebrochen.' : stoppedForAuthError ? 'Wegen eines Discogs-Authentifizierungsfehlers angehalten.' : 'Aktualisierung abgeschlossen.'} ${successfulRequests} von ${requests.length} Anfragen erfolgreich; Genres/Stile bei ${updatedEntries} Einträgen aktualisiert.${failedRequests ? ` ${failedRequests} Anfragen fehlgeschlagen.` : ''}${withoutUrl ? ` ${withoutUrl} Einträge ohne Discogs-Link übersprungen.` : ''}${invalidUrl ? ` ${invalidUrl} ungültige Links übersprungen.` : ''}${successfulRequests ? ' Änderungen werden automatisch mit Firebase synchronisiert.' : ''}${failureExamples.length ? ` Beispiel: ${failureExamples[0]}` : ''}`;
-    updateDiscogsRefreshProgress(status, successfulRequests + failedRequests, requests.length, false);
-    scheduleDiscogsRefreshStatusDismissal();
+    if (!isCloudSession(uid, epoch)) {
+      dismissDiscogsRefreshStatus();
+      return;
+    }
+    const checkedAt = new Date().toISOString();
+    let updatedEntries = 0;
+    for (const item of ownCollection) {
+      const result = results.get(getDiscogsRefreshResourceUrl(item));
+      if (!result?.ids.has(String(item.id))) continue;
+      const updated = mergeDiscogsRefreshInfo(item, result, checkedAt);
+      if (stableCloudJson(updated) === stableCloudJson(item)) continue;
+      Object.assign(item, updated);
+      updatedEntries++;
+    }
+    if (updatedEntries) {
+      saveOwnCollectionData(true);
+      if (viewingOwnCollection) renderCollection();
+    }
+    const heading = cancelDiscogsInfoRefresh ? 'Aktualisierung abgebrochen.' : stoppedForAuthError
+      ? 'Aktualisierung wegen eines Discogs-Zugriffsfehlers angehalten.' : 'Aktualisierung abgeschlossen.';
+    message.textContent = `${heading} ${updatedEntries} Einträge aktualisiert.${failedRequests ? ` ${failedRequests} Anfragen fehlgeschlagen.` : ''}${updatedEntries ? ' Änderungen werden gesammelt synchronisiert.' : ''}`;
   } catch (error) {
-    console.error('Discogs-Genre-/Stilaktualisierung wurde unerwartet unterbrochen.', error);
-    if (successfulRequests) saveCloudDataDebounced();
-    message.textContent = `Aktualisierung unterbrochen: ${error instanceof Error ? error.message : String(error)}. Bisherige Änderungen sind lokal gespeichert.${successfulRequests ? ' Die Synchronisierung mit Firebase läuft automatisch weiter.' : ''}`;
-    updateDiscogsRefreshProgress(status, successfulRequests + failedRequests, requests.length, false);
-    scheduleDiscogsRefreshStatusDismissal();
+    console.error('Discogs-Infos konnten nicht gespeichert werden.', error);
+    message.textContent = 'Beim Speichern der Discogs-Infos ist ein Fehler aufgetreten.';
   } finally {
-    discogsGenreRefreshRunning = false;
+    discogsInfoRefreshRunning = false;
     endCollectionCloudBulk();
     refreshButton.disabled = false;
-    priceButton.disabled = false;
     cancelButton.hidden = true;
-    if (status.hidden) clearTimeout(discogsRefreshStatusTimer);
+    updateDiscogsRefreshProgress(status, results.size + failedRequests, requests.length, false);
+    scheduleDiscogsRefreshStatusDismissal();
   }
 }
 
-document.getElementById('refreshDiscogsGenresBtn')?.addEventListener('click', refreshDiscogsGenresAndStyles);
+document.getElementById('refreshDiscogsInfoBtn')?.addEventListener('click', refreshDiscogsInfo);
+document.getElementById('cancelDiscogsInfoRefreshBtn')?.addEventListener('click', event => {
+  if (!discogsInfoRefreshRunning) return;
+  cancelDiscogsInfoRefresh = true;
+  event.currentTarget.disabled = true;
+  document.getElementById('discogsInfoRefreshMessage').textContent = 'Wird nach der laufenden Anfrage abgebrochen …';
+});
 
 async function hydrateDiscogsPricesForLoadedEntries() {
   const promises = collection.map(item => enrichDiscogsPriceForItem(item));
@@ -13721,9 +13576,9 @@ if (settingsBtn && settingsPanel) {
     const shouldOpen = !settingsPanel.classList.contains('open');
     if (shouldOpen) updateAuddTokenInput(auth.currentUser?.uid || '');
     if (shouldOpen) {
-      if (discogsPriceRefreshRunning || discogsGenreRefreshRunning) {
+      if (discogsInfoRefreshRunning) {
         discogsRefreshStatusDismissed = false;
-        document.getElementById('discogsPriceRefreshStatus').hidden = false;
+        document.getElementById('discogsInfoRefreshStatus').hidden = false;
       }
       document.body.appendChild(settingsPanel);
       positionSettingsPanel();
@@ -17501,7 +17356,9 @@ vinylPicturePreview.addEventListener('wheel', event => {
   updateVinylEditorPreview();
 }, { passive: false });
 
+document.getElementById('fVinylRpm').addEventListener('change', updateVinylDesignSummary);
 document.getElementById('fReleaseType').addEventListener('change', () => {
+  updateVinylDesignSummary();
   if (vinylEditorDesign && document.getElementById('vinylEditorOverlay').classList.contains('open')) {
     const isCd = isCdItem(currentDraft);
     if (isCd && vinylEditorDesign.discStyle === 'vinyl') vinylEditorDesign.discStyle = 'silver';
@@ -17788,10 +17645,12 @@ function updateVinylDesignSummary() {
   const vinylColorSwatch = document.getElementById('editorVinylColorSwatch');
   if (summary) summary.textContent = `${count} Vinyl${count === 1 ? '' : 's'} · ${effects ? `${effects} Effekt-Ebene${effects === 1 ? '' : 'n'}` : 'Einfarbig'}`;
   if (vinylCount) {
-    const format = getReleaseType(currentDraft || {});
+    const format = document.getElementById('fReleaseType').value;
+    const rpmSelect = document.getElementById('fVinylRpm');
+    rpmSelect.disabled = format === 'CD';
     vinylCount.textContent = format === 'CD'
       ? `${count} CD${count === 1 ? '' : 's'}`
-      : `${count} Vinyl${count === 1 ? '' : 's'}`;
+      : [`${count} Vinyl${count === 1 ? '' : 's'}`, getVinylSpeedLabel({...currentDraft, releaseType:format, vinylRpm:rpmSelect.value}) || (currentDraft?.discogsResourceUrl ? 'RPM unbekannt' : '')].filter(Boolean).join(' · ');
   }
   if (vinylColor) vinylColor.textContent = color.toUpperCase();
   if (vinylColorSwatch) vinylColorSwatch.style.backgroundColor = color;
@@ -18105,6 +17964,46 @@ function normalizeReleaseTypeValue(type) {
 
 function getReleaseType(item) {
   return normalizeReleaseTypeValue(item?.releaseType || 'Album');
+}
+
+function readDiscogsVinylSpeeds(formats) {
+  const speeds = new Set();
+  let incomplete = false;
+  for (const format of Array.isArray(formats) ? formats : []) {
+    if (!/^vinyl$/i.test(format?.name || '')) continue;
+    const descriptions = Array.isArray(format.descriptions) ? format.descriptions : [];
+    const metadata = [...descriptions, format.text].join(' · ');
+    const matches = [...metadata.matchAll(/\b(16|33|45|78)(?:\s*(?:[⅓⅔]|[12]\s*\/\s*3)|[.,]\d+)?\s*(?:rpm|u\s*\/\s*min)\b/gi)];
+    if (matches.length) matches.forEach(match => speeds.add(Number(match[1])));
+    else if (descriptions.some(description => /^lp$/i.test(String(description).trim()))) speeds.add(33);
+    else incomplete = true;
+  }
+  return {speeds:[...speeds].sort((a,b) => a - b), incomplete};
+}
+
+function getDiscogsVinylSpeed(item) {
+  const info = item?.discogsVinylSpeed;
+  const {speeds, incomplete} = Array.isArray(info?.speeds)
+    ? info : readDiscogsVinylSpeeds(item?.discogsFormats);
+  const known = speeds.filter(speed => [16, 33, 45, 78].includes(speed));
+  if (!known.length) return '';
+  const label = known.map(speed => ({16:'16⅔',33:'33⅓'})[speed] || speed).join(' / ');
+  return `${label} RPM${incomplete ? ' · teils unbekannt' : ''}`;
+}
+
+function getManualVinylSpeedLabel(value) {
+  switch (String(value)) {
+    case '16': return '16⅔ RPM';
+    case '33': return '33⅓ RPM';
+    case '45': return '45 RPM';
+    case '78': return '78 RPM';
+    default: return '';
+  }
+}
+
+function getVinylSpeedLabel(item) {
+  const manual = getReleaseType(item) === 'CD' ? '' : getManualVinylSpeedLabel(item?.vinylRpm);
+  return manual || getDiscogsVinylSpeed(item);
 }
 
 function getVinylDisplaySize(item) {
@@ -19266,6 +19165,18 @@ async function fetchDiscogsReleaseById(releaseId, options) {
   }
 }
 
+async function loadEditorDiscogsVinylSpeed(draft) {
+  const url = draft.discogsResourceUrl;
+  const release = parseDiscogsInput(url);
+  if (release?.type !== 'release' || isCdItem(draft) || getDiscogsVinylSpeed(draft)) return;
+  const originalFormats = draft.discogsFormats;
+  const detail = await fetchDiscogsReleaseById(release.id);
+  if (currentDraft !== draft || draft.discogsResourceUrl !== url || draft.discogsFormats !== originalFormats) return;
+  if (!getDiscogsVinylSpeed(detail)) return;
+  draft.discogsFormats = detail.discogsFormats;
+  updateVinylDesignSummary();
+}
+
 async function fetchDiscogsMasterById(masterId, options) {
   if (!masterId) return null;
   try {
@@ -19332,6 +19243,7 @@ function writeDraftDiscogsFields(draft, fields) {
     formLoadedPrice = draft.discogsLowestPrice != null ? Number(draft.discogsLowestPrice) : null;
     formLoadedPriceManual = Boolean(draft.priceManual);
   }
+  updateVinylDesignSummary();
   if (fields.includes('tracklist')) {
     currentTracks = draft.tracklist || [];
     renderTracklist();
@@ -19369,6 +19281,10 @@ function applyDiscogsMetadata(target, selected) {
       const genreInput = document.getElementById('fGenre');
       if (genreInput) genreInput.value = '';
     }
+  }
+  if (selected.discogsFormats?.length
+    || (selected.discogsResourceUrl && !sameDiscogsRelease(selected.discogsResourceUrl, target.discogsResourceUrl))) {
+    delete target.discogsVinylSpeed;
   }
   target.discogsResourceUrl = selected.discogsResourceUrl || target.discogsResourceUrl || '';
   target.discogsLowestPrice = selected.discogsLowestPrice;
@@ -19795,6 +19711,7 @@ async function selectAlbum(album, cover, source = 'itunes', discogsDetail = null
   }
 
   document.getElementById('fReleaseType').value = currentDraft.releaseType || 'Album';
+  updateVinylDesignSummary();
   const plausibilityHint = document.getElementById('plausibilityHint');
   if (plausibilityHint) plausibilityHint.textContent = getPlausibilityHint(currentDraft);
   renderTracklist();
@@ -20565,6 +20482,8 @@ function openForm() {
   document.getElementById('fDiscogsUrlStatus').textContent = '';
   document.getElementById('formCover').src = currentDraft.coverUrl;
   document.getElementById('fReleaseType').value = currentDraft.releaseType || 'Album';
+  document.getElementById('fVinylRpm').value = getManualVinylSpeedLabel(currentDraft.vinylRpm)
+    ? String(currentDraft.vinylRpm) : '';
   document.getElementById('fCondition').value = normalizeConditionName(currentDraft.condition);
   document.getElementById('fNotes').value = currentDraft.notes;
   document.getElementById('fOwned').checked = !!currentDraft.owned;
@@ -20583,6 +20502,7 @@ function openForm() {
     existing: collection.some(item => item.id === currentDraft.id),
     accountEpoch: cloudAccountEpoch
   };
+  void loadEditorDiscogsVinylSpeed(currentDraft);
   const plausibilityHint = document.getElementById('plausibilityHint');
   if (plausibilityHint) plausibilityHint.textContent = getPlausibilityHint(currentDraft);
   for (const section of albumEditorFormSection.querySelectorAll('.album-editor-columns, .album-editor-properties, #tracklistSection')) {
@@ -29528,6 +29448,9 @@ function readAlbumEditorDraft() {
   const listeningUrl = getSupportedListeningUrl(listeningUrlInput.value);
   draft.listeningUrl = listeningUrl;
   draft.releaseType = document.getElementById('fReleaseType').value;
+  const vinylRpm = document.getElementById('fVinylRpm').value;
+  if (draft.releaseType !== 'CD' && getManualVinylSpeedLabel(vinylRpm)) draft.vinylRpm = Number(vinylRpm);
+  else delete draft.vinylRpm;
   draft.condition = document.getElementById('fCondition').value;
   draft.notes = document.getElementById('fNotes').value.trim();
   draft.owned = document.getElementById('fOwned').checked;
@@ -30496,7 +30419,7 @@ function renderStorageRandomResult(item) {
   document.getElementById('storageResultLocation').textContent = getStorageLabel(item) || 'Kein Lagerort hinterlegt';
   document.getElementById('storageResultYear').textContent = item.year || '–';
   document.getElementById('storageResultGenre').textContent = item.genre || '–';
-  document.getElementById('storageResultFormat').textContent = getReleaseType(item);
+  document.getElementById('storageResultFormat').textContent = [getReleaseType(item), getVinylSpeedLabel(item)].filter(Boolean).join(' · ');
   document.getElementById('storageResultCondition').textContent = item.condition || '–';
   const tracklist = Array.isArray(item.tracklist) ? item.tracklist : [];
   document.getElementById('storageResultTracklist').innerHTML = tracklist.length
@@ -32608,7 +32531,7 @@ ${actionButtons}
             </div>
             <div style="flex-shrink:0; display:flex; align-items:center; gap:8px;">
               ${rating === null ? '' : `<span class="collection-rating" title="Albumwertung">★ ${albumRatingFormat.format(rating)}</span>`}
-              <span class="release-badge ${badge.className}">${escapeHtml(badge.label)}</span>
+              <span class="release-badge ${badge.className}">${escapeHtml([badge.label, getVinylSpeedLabel(item)].filter(Boolean).join(' · '))}</span>
             </div>
           </div>
           ${selectModeActive ? '' : `<button type="button" class="album-listen-card-btn" title="Album anhören" aria-label="Album ${escapeHtml(item.title)} anhören"><span aria-hidden="true">▶︎</span><span>Anhören</span></button>`}
@@ -32773,7 +32696,7 @@ ${actionButtons}
           } else if (col.key === 'common') {
             td.innerHTML = commonLabel || '';
           } else if (col.key === 'type') {
-            td.innerHTML = `<span class="state-pill">${escapeHtml(badge.label)}</span>`;
+            td.innerHTML = `<span class="state-pill">${escapeHtml([badge.label, getVinylSpeedLabel(item)].filter(Boolean).join(' · '))}</span>`;
           } else if (col.key === 'year') {
             td.textContent = item.year || '';
           } else if (col.key === 'genre') {
