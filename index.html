@@ -12548,16 +12548,18 @@ async function importUserCollection(uid, username) {
 const vordle = Vordle.create({db,canParticipate:()=>document.getElementById('vordleExcludeCollection')?.checked !== true,getUser:()=>({uid:currentUid,username:currentUsername}),timestamp:milliseconds=>firebase.firestore.Timestamp.fromMillis(milliseconds),serverTimestamp:()=>firebase.firestore.FieldValue.serverTimestamp(),track:trackFirebaseRequest});
 
 let authInitializationPhase = 'Anmeldung';
+let resetWeeklySpotifyAccountControls;
 async function handleAuthStateChange(user, epoch) {
   const active = () => epoch === cloudAccountEpoch && (auth.currentUser?.uid || null) === (user?.uid || null);
   cloudAccountReadyUid = null;
   document.getElementById('vinylBackupDialog')?.close();
   document.getElementById('rankingMode')?.close();
   if (shopCartDialog.open) shopCartDialog.close();
-  if (!weeklySpotifyView?.preview) resetWeeklySpotifyBackup();
-  accountWeeklySpotifyReminder.disabled = true;
-  accountWeeklySpotifyReminder.checked = false;
-  accountWeeklySpotifyReminderStatus.textContent = '';
+  try {
+    resetWeeklySpotifyAccountControls?.();
+  } catch (error) {
+    console.warn('Spotify-Wochenerinnerung konnte nicht zurückgesetzt werden:', error);
+  }
   stopAudioRecognition();
   updateAuddTokenInput('');
   clearTimeout(cloudSaveDebounceTimer);
@@ -26845,6 +26847,13 @@ if (localWeeklySpotifyPreview) {
   weeklySpotifyStatus.textContent = 'Lokale Vorschau. Mix der Woche ist gesichert, Release Radar ist offen.';
   weeklySpotifyDialog.showModal();
 }
+
+resetWeeklySpotifyAccountControls = () => {
+  if (!weeklySpotifyView?.preview) resetWeeklySpotifyBackup();
+  accountWeeklySpotifyReminder.disabled = true;
+  accountWeeklySpotifyReminder.checked = false;
+  accountWeeklySpotifyReminderStatus.textContent = '';
+};
 
 
 let spotifyImportView = 'playlists';
