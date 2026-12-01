@@ -7650,6 +7650,16 @@ body:not(.fullscreen-player-open) #albumQueuePanel:not([hidden]) {
   .label-zoom-controls { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px; align-items:end; }
   .label-zoom-controls button { min-width:36px; padding-inline:8px; }
   .label-zoom-controls label { min-width:0; }
+  .label-photo-settings { display:grid; gap:12px; padding:14px; border:1px solid var(--border); border-radius:10px; }
+  .label-photo-settings[hidden], .is-label-photo-editor :is(#vinylLayerList,#labelEffectHelp,.vinyl-editor-actions:has(#addVinylLayerBtn)) { display:none !important; }
+  .label-photo-settings h3,.label-photo-settings p { margin:0; }
+  .label-photo-settings .label-zoom-controls { grid-template-columns:52px minmax(0,1fr) 52px; gap:8px; }
+  .label-photo-settings :is(input,button) { min-height:44px; }
+  .label-photo-settings .label-zoom-controls button { font-size:24px; }
+  .label-photo-settings input { width:100%; min-width:0; font-size:16px; }
+  .label-photo-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .label-photo-actions { display:flex; flex-wrap:wrap; gap:6px; }
+
   .discogs-label-effect { position:absolute; inset:0; background-size:100% 100%; }
   .vinyl-card-preview::before, .vinyl-editor-disc::before, .fullscreen-player-vinyl::before { z-index:3; }
 
@@ -9853,10 +9863,29 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
           <details class="editor-help"><summary>Bild ausrichten · Hilfe</summary><p class="settings-panel-hint" style="margin:0;">Das ganze Bild bleibt beim Bearbeiten erhalten. Discogs-Fotos werden als Bild-Link mit Ausschnitt und Drehung gespeichert. Bei hochgeladenen Bildern kannst du zusätzlich mit dem Farbmarker eine Farbe aufnehmen. Ziehen zum Verschieben · Mausrad oder Trackpad-Pinch zum Zoomen · auf dem Handy mit zwei Fingern zoomen.</p></details>
           <p class="cd-picture-status" id="cdPictureStatus" aria-live="polite"></p>
         </div>
+        <section id="labelPhotoSettings" class="label-photo-settings" aria-labelledby="labelPhotoSettingsTitle" hidden>
+          <h3 id="labelPhotoSettingsTitle">Labelfoto</h3>
+          <p class="settings-panel-hint">Ziehe das Foto in der Vorschau, um es auszurichten.</p>
+          <div class="label-zoom-controls">
+            <button type="button" data-photo-zoom="-1" aria-label="Foto verkleinern">−</button>
+            <label>Zoom %<input type="number" data-photo-field="logoWidth" step="0.01" inputmode="decimal"></label>
+            <button type="button" data-photo-zoom="1" aria-label="Foto vergrößern">+</button>
+          </div>
+          <div class="label-photo-fields">
+            <label>Horizontal %<input type="number" data-photo-field="logoX" step="0.01"></label>
+            <label>Vertikal %<input type="number" data-photo-field="logoY" step="0.01"></label>
+            <label>Drehung °<input type="number" data-photo-field="logoRotation" min="-180" max="180" step="1"></label>
+          </div>
+          <div class="label-photo-actions">
+            <button type="button" data-photo-action="reset">Zurücksetzen</button>
+            <button type="button" data-photo-action="replace">Foto wechseln</button>
+            <button type="button" data-photo-action="remove">Foto entfernen</button>
+          </div>
+        </section>
         <div class="vinyl-editor-actions">
           <button type="button" id="addVinylLayerBtn" class="small primary">+ Effekt-Ebene</button>
         </div>
-<details class="editor-help"><summary>Bedienhilfe</summary><p class="settings-panel-hint" id="shapeDragHint">Form-Ebene anklicken und die Form in der Vorschau ziehen. Label-Bilder lassen sich direkt ziehen. Position und Größe lassen sich auch über die Felder einstellen.</p></details><div id="vinylLayerList" class="vinyl-editor-layer-list"></div>
+<details class="editor-help" id="labelEffectHelp"><summary>Bedienhilfe</summary><p class="settings-panel-hint" id="shapeDragHint">Form-Ebene anklicken und die Form in der Vorschau ziehen. Label-Bilder lassen sich direkt ziehen. Position und Größe lassen sich auch über die Felder einstellen.</p></details><div id="vinylLayerList" class="vinyl-editor-layer-list"></div>
       </section>
     </div>
     <div class="vinyl-editor-footer">
@@ -16972,6 +17001,19 @@ function renderVinylLayerDetailControls(layer) {
   return `${lengthControls}${sizeControls}${angleControls}`;
 }
 
+function getActiveLabelPhoto() {
+  return labelEditorDraft?.layers.find(layer => layer.type === 'Label' && layer.logoSource === 'reference'
+    && (layer.logoUrl || layer.logoDataUrl));
+}
+
+function syncLabelPhotoControls(layer) {
+  const panel = document.getElementById('labelPhotoSettings');
+  panel.querySelector('[data-photo-field="logoWidth"]').value = getLabelArtworkWidth(layer);
+  panel.querySelector('[data-photo-field="logoX"]').value = layer.logoX ?? 0;
+  panel.querySelector('[data-photo-field="logoY"]').value = getLabelArtworkY(layer);
+  panel.querySelector('[data-photo-field="logoRotation"]').value = layer.logoRotation ?? 0;
+}
+
 function renderVinylEditor() {
   if (!currentDraft || !vinylEditorDesign) return;
   activateVinylReferenceContext();
@@ -17032,8 +17074,12 @@ function renderVinylEditor() {
   const indexSelect = document.getElementById('vinylIndexSelect');
   indexSelect.innerHTML = vinylEditorDesign.records.map((_, index) => `<option value="${index}">Vinyl ${index + 1}</option>`).join('');
   indexSelect.value = String(activeVinylIndex);
+  const photo = getActiveLabelPhoto();
+  editorBox.classList.toggle('is-label-photo-editor',Boolean(photo));
+  document.getElementById('labelPhotoSettings').hidden = !photo;
+  if (photo) syncLabelPhotoControls(photo);
   const layerList = document.getElementById('vinylLayerList');
-  layerList.innerHTML = record.layers.map((layer, index) => `
+  layerList.innerHTML = photo ? '' : record.layers.map((layer, index) => `
     <div class="vinyl-layer-row" data-layer-index="${index}">
       <div class="vinyl-layer-fields">
         <div class="vinyl-layer-main-row ${layer.type === 'Liquid' ? 'vinyl-layer-liquid-main' : ''}">
@@ -29170,6 +29216,50 @@ document.getElementById('editLabelBtn').addEventListener('click', () => {
   labelEditorDraft = {baseColor:record.labelColor, labelColor:record.labelColor, transparency:0, layers:JSON.parse(JSON.stringify(record.labelLayers || []))};
   renderVinylEditor();
 });
+const labelPhotoSettings = document.getElementById('labelPhotoSettings');
+for (const [field,min,max] of [['logoWidth',LABEL_WIDTH_MIN,LABEL_WIDTH_MAX],['logoX',-LABEL_OFFSET_MAX,LABEL_OFFSET_MAX],['logoY',-LABEL_OFFSET_MAX,LABEL_OFFSET_MAX]]) {
+  const input = labelPhotoSettings.querySelector(`[data-photo-field="${field}"]`);
+  input.min = min;
+  input.max = max;
+}
+labelPhotoSettings.addEventListener('input',event => {
+  const field = event.target.dataset.photoField;
+  const layer = getActiveLabelPhoto();
+  if (!layer || !field || !Number.isFinite(event.target.valueAsNumber)) return;
+  layer[field] = Math.max(Number(event.target.min),Math.min(Number(event.target.max),event.target.valueAsNumber));
+  scheduleVinylEditorPreview();
+});
+labelPhotoSettings.addEventListener('change',() => {
+  const layer = getActiveLabelPhoto();
+  if (layer) syncLabelPhotoControls(layer);
+});
+labelPhotoSettings.addEventListener('click',event => {
+  const layer = getActiveLabelPhoto();
+  if (!layer) return;
+  const zoom = event.target.closest('[data-photo-zoom]');
+  if (zoom) {
+    zoomLabelArtwork(layer,Number(zoom.dataset.photoZoom));
+    syncLabelPhotoControls(layer);
+    scheduleVinylEditorPreview();
+    return;
+  }
+  switch (event.target.closest('[data-photo-action]')?.dataset.photoAction) {
+    case 'reset':
+      Object.assign(layer,{logoWidth:100,logoX:0,logoY:0,logoRotation:0});
+      syncLabelPhotoControls(layer);
+      scheduleVinylEditorPreview();
+      break;
+    case 'replace':
+      openDiscogsReleasePictures('label',layer);
+      break;
+    case 'remove':
+      labelEditorDraft.layers.splice(labelEditorDraft.layers.indexOf(layer),1);
+      renderVinylEditor();
+      scheduleVinylEditorPreview();
+      break;
+  }
+});
+
 document.getElementById('vinylLayerList').addEventListener('pointerdown', event => {
   const row = event.target.closest('[data-layer-index]');
   if (row) selectedShapeIndex = Number(row.dataset.layerIndex);
@@ -29180,8 +29270,9 @@ vinylLayerPreview.addEventListener('pointerdown', event => {
   if (!vinylEditorDesign || shapeDrag || (event.pointerType === 'mouse' && event.button !== 0)
     || (!labelEditorDraft && vinylEditorDesign.discStyle === 'picture-disc')) return;
   const layers = editorRecord().layers;
+  const photo = getActiveLabelPhoto();
   const hit = labelEditorDraft ? event.target.closest('[data-label-preview-index]') : null;
-  let index = hit ? Number(hit.dataset.labelPreviewIndex) : selectedShapeIndex;
+  let index = photo ? layers.indexOf(photo) : hit ? Number(hit.dataset.labelPreviewIndex) : selectedShapeIndex;
   if (labelEditorDraft && !hit && !VINYL_SHAPES.includes(layers[index]?.type)
     && !(layers[index]?.type === 'Label' && (layers[index].logoUrl || layers[index].logoDataUrl))) {
     index = layers.findIndex(layer => layer.type === 'Label' && (layer.logoUrl || layer.logoDataUrl));
@@ -29211,6 +29302,7 @@ vinylLayerPreview.addEventListener('pointermove', event => {
     const input = document.querySelector(`#vinylLayerList [data-layer-index="${d.index}"] [data-layer-field="${field}"]`);
     if (input) input.value = d.layer[field];
   });
+  if (d.layer === getActiveLabelPhoto()) syncLabelPhotoControls(d.layer);
   scheduleVinylEditorPreview();
 });
 for (const type of ['pointerup','pointercancel','lostpointercapture']) {
