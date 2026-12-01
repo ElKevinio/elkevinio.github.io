@@ -28907,8 +28907,8 @@ function referenceColorTarget(record, field, layer = null) {
   if (layer) return field === 'color' && record.layers.includes(layer) && layer.type !== 'Label' ? layer : null;
   return ['baseColor', 'labelColor'].includes(field) ? record : null;
 }
-function openReferenceColorPicker(field, layer = null) {
-  if (!vinylReference.url || !vinylEditorDesign || !referenceColorTarget(editorRecord(), field, layer)) return;
+function openReferenceColorPicker(field, layer = null, {photoUrl = vinylReference.url, onPick} = {}) {
+  if (!photoUrl || !vinylEditorDesign || !referenceColorTarget(editorRecord(), field, layer)) return;
   activeReferenceColorDialog?.close();
   const record = editorRecord(), design = vinylEditorDesign;
   const colorName = layer ? 'Effektfarbe' : field === 'baseColor' ? 'Grundfarbe' : 'Label-Farbe';
@@ -28916,16 +28916,21 @@ function openReferenceColorPicker(field, layer = null) {
   dialog.className = 'vinyl-reference-color-dialog';
   dialog.setAttribute('aria-label', `${colorName} aus Fotovorlage`);
   dialog.innerHTML = `<header><strong>${colorName} auswählen</strong><button type="button" data-close aria-label="Farbauswahl schließen"><svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close-icon-symbol"/></svg></button></header>
-    <p>Tippe auf das Foto, um die Farbe mit der Pipette auszuwählen.</p><img alt="Fotovorlage zur Farbauswahl" referrerpolicy="no-referrer">
+    <p>${onPick ? 'Tippe auf die gewünschte Stelle im Labelfoto, um die Grundfarbe zu wählen und das Label zu speichern.' : 'Tippe auf das Foto, um die Farbe mit der Pipette auszuwählen.'}</p><img alt="Fotovorlage zur Farbauswahl" referrerpolicy="no-referrer">
     <p role="status" aria-live="polite"></p><button type="button" data-eyedropper hidden>Bildschirm-Pipette</button>
     <details><summary>Foto als Datei öffnen</summary><p>Falls der Bildserver die Farbauswahl sperrt, kannst du dasselbe Foto hier öffnen.</p><input type="file" accept="image/*" aria-label="Fotovorlage für Farbauswahl öffnen"></details>`;
   const image = dialog.querySelector('img'), status = dialog.querySelector('[role=status]');
-  let source = vinylReference.url, request = 0, localUrl = '';
+  let source = photoUrl, request = 0, localUrl = '';
   image.src = source;
   const apply = color => {
     if (!dialog.open || design !== vinylEditorDesign || record !== editorRecord()) return;
     const target = referenceColorTarget(record, field, layer);
     if (!target) return;
+    if (onPick) {
+      dialog.close();
+      onPick(color);
+      return;
+    }
     target[field] = color;
     if (!layer && field === 'baseColor' && labelEditorDraft)record.layers.forEach(entry=>{if(entry.type==='Label')entry.logoAutoBackground=false;});
     if (!layer && field === 'labelColor')record.labelLayers?.forEach(entry=>{if(entry.type==='Label')entry.logoAutoBackground=false;});
@@ -28937,7 +28942,7 @@ function openReferenceColorPicker(field, layer = null) {
     dialog.close();
   };
   image.addEventListener('click', async event => {
-    if (typeof window.EyeDropper === 'function') {
+    if (!onPick && typeof window.EyeDropper === 'function') {
       await pickFromScreen();
       return;
     }
@@ -29048,8 +29053,6 @@ async function readDominantLabelPhotoColor(url, photo) {
   return dominantLabelPhotoColor(ctx.getImageData(0,0,32,32).data);
 }
 const labelPhotoColors = new WeakMap();
-let savingLabelPhotoDraft = null;
-const acknowledgedLabelPhotoColorFailures = new WeakMap();
 
 function isAutomaticLabelPhoto(layer) {
   return layer.type === 'Label' && layer.logoSource === 'reference' && layer.logoAutoBackground
@@ -29070,40 +29073,27 @@ function resolveLabelPhotoColor(layer, photo = {...layer}) {
   return result;
 }
 
-async function saveLabelEditorWithPhotoColor() {
+function saveLabelEditorWithPhotoColor() {
   const draft = labelEditorDraft;
-  if (!draft || savingLabelPhotoDraft === draft) return;
-  const photo = draft.layers.find(isAutomaticLabelPhoto);
-  if (!photo) { finishLabelEditor(true); return; }
-  const key = labelPhotoCropKey(photo);
-  const initial = draft.baseColor;
-  const status = document.getElementById('labelPhotoColorStatus');
-  status.textContent = 'Grundfarbe wird ermittelt …';
-  const button = document.getElementById('saveVinylEditorBtn');
-  savingLabelPhotoDraft = draft;
-  button.disabled = true;
-  try {
-    const color = await resolveLabelPhotoColor(photo);
-    if (labelEditorDraft !== draft) return;
-    if (!draft.layers.includes(photo) || labelPhotoCropKey(photo) !== key) return;
-    status.textContent = '';
-    if (photo.logoAutoBackground && draft.baseColor === initial) {
-      if (color) {
-        draft.baseColor = color;
-        photo.logoHasSampledBackground = true;
-      } else if (acknowledgedLabelPhotoColorFailures.get(photo) !== key) {
-        acknowledgedLabelPhotoColorFailures.set(photo,key);
-        status.textContent = 'Die Farbe konnte aus diesem Ausschnitt nicht gelesen werden. Wähle eine Grundfarbe oder klicke erneut auf „Label speichern“, um die bisherige Farbe zu behalten.';
-        return;
-      }
-    }
-    finishLabelEditor(true);
-  } finally {
-    if (savingLabelPhotoDraft === draft) {
-      savingLabelPhotoDraft = null;
-      button.disabled = false;
-    }
+  const record = vinylEditorDesign?.records[activeVinylIndex];
+  if (!draft || !record) return;
+  const photo = getActiveLabelPhoto();
+  const changed = draft.baseColor !== record.labelColor
+    || stableCloudJson(draft.layers) !== stableCloudJson(record.labelLayers || []);
+  if (!changed || !photo) {
+    finishLabelEditor(changed);
+    return;
   }
+  openReferenceColorPicker('baseColor', null, {
+    photoUrl: photo.logoDataUrl || photo.logoUrl,
+    onPick(color) {
+      draft.baseColor = color;
+      for (const layer of draft.layers) {
+        if (layer.logoSource === 'reference') layer.logoAutoBackground = false;
+      }
+      finishLabelEditor(true);
+    }
+  });
 }
 
 let releasePicturePurpose = 'picture';
@@ -29299,6 +29289,7 @@ document.getElementById('editLabelBtn').addEventListener('click', () => {
   if (!currentDraft || !vinylEditorDesign || !vinylEditorDesign.records[activeVinylIndex]) return;
   const record = editorRecord();
   labelEditorDraft = {baseColor:record.labelColor, labelColor:record.labelColor, transparency:0, layers:JSON.parse(JSON.stringify(record.labelLayers || []))};
+  document.getElementById('labelPhotoColorStatus').textContent = '';
   renderVinylEditor();
 });
 const labelPhotoSettings = document.getElementById('labelPhotoSettings');
@@ -29530,7 +29521,7 @@ document.getElementById('vinylLayerList').addEventListener('click', event => {
   scheduleVinylEditorPreview();
 });
 document.getElementById('saveVinylEditorBtn').addEventListener('click', async () => {
-  if (labelEditorDraft) { await saveLabelEditorWithPhotoColor(); return; }
+  if (labelEditorDraft) return saveLabelEditorWithPhotoColor();
   if (vinylMigrationActive) {
     await commitVinylMigrationItem(true);
     return;
