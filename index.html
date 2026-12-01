@@ -9876,6 +9876,8 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
             <label>Vertikal %<input type="number" data-photo-field="logoY" step="0.01"></label>
             <label>Drehung °<input type="number" data-photo-field="logoRotation" min="-180" max="180" step="1"></label>
           </div>
+          <label>Grundfarbe <input type="color" id="labelPhotoBaseColor"></label>
+          <p id="labelPhotoColorStatus" class="settings-panel-hint" role="status"></p>
           <div class="label-photo-actions">
             <button type="button" data-photo-action="reset">Zurücksetzen</button>
             <button type="button" data-photo-action="replace">Foto wechseln</button>
@@ -16567,6 +16569,7 @@ function normalizeVinylDesign(item) {
             logoBackground: ['light','dark'].includes(layer.logoBackground) ? layer.logoBackground : 'original',
             logoSource: layer.logoSource === 'reference' ? 'reference' : 'logo',
             logoAutoBackground: layer.logoAutoBackground === true,
+            ...(layer.logoHasSampledBackground === true ? {logoHasSampledBackground:true} : {}),
             logoPosition: layer.logoPosition === 'bottom' ? 'bottom' : 'top',
             logoWidth: getLabelArtworkWidth(layer),
             logoX: clampLabelOffset(layer.logoX),
@@ -16692,7 +16695,7 @@ function safeDiscogsLogoUrl(value) {
 function getLabelLayerMarkup(record, enlarged = false) {
   const layers = enlarged ? record.layers : record?.labelLayers;
   if (!layers?.some(layer => layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl))) return '';
-  const backgroundPhoto=layers.find(layer=>layer.type==='Label' && layer.logoAutoBackground && safeDiscogsLogoUrl(layer.logoUrl));
+  const backgroundPhoto=layers.find(layer=>layer.type==='Label' && layer.logoAutoBackground && !layer.logoHasSampledBackground && safeDiscogsLogoUrl(layer.logoUrl));
   const background=backgroundPhoto ? `<img class="discogs-label-photo-fill" src="${escapeHtml(safeDiscogsLogoUrl(backgroundPhoto.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false">` : '';
   const content = [...layers].reverse().map((layer, index) => {
     if (layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl)) {
@@ -17008,6 +17011,7 @@ function getActiveLabelPhoto() {
 
 function syncLabelPhotoControls(layer) {
   const panel = document.getElementById('labelPhotoSettings');
+  document.getElementById('labelPhotoBaseColor').value = labelEditorDraft.baseColor;
   panel.querySelector('[data-photo-field="logoWidth"]').value = getLabelArtworkWidth(layer);
   panel.querySelector('[data-photo-field="logoX"]').value = layer.logoX ?? 0;
   panel.querySelector('[data-photo-field="logoY"]').value = getLabelArtworkY(layer);
@@ -17686,12 +17690,18 @@ async function applyVinylEditorDesignToDraft() {
   if (!currentDraft || !vinylEditorDesign) return;
   const draft=currentDraft,design=vinylEditorDesign;
   const designToApply = JSON.parse(JSON.stringify(design));
+  let labelPhotoColorUnavailable = false;
   await Promise.all(design.records.map(async (record,index) => {
     const photoIndex = record.labelLayers?.findIndex(isAutomaticLabelPhoto) ?? -1;
     if (photoIndex < 0) return;
     const photo = record.labelLayers[photoIndex];
     const color = await resolveLabelPhotoColor(photo,designToApply.records[index].labelLayers[photoIndex]);
-    if (color) designToApply.records[index].labelColor = color;
+    if (color) {
+      designToApply.records[index].labelColor = color;
+      designToApply.records[index].labelLayers[photoIndex].logoHasSampledBackground = true;
+    } else {
+      labelPhotoColorUnavailable = true;
+    }
   }));
   if(currentDraft!==draft || vinylEditorDesign!==design)return;
   if (designToApply.discStyle === 'picture-disc') {
@@ -17743,6 +17753,7 @@ async function applyVinylEditorDesignToDraft() {
   delete currentDraft.barColor;
   delete currentDraft.barColorSolid;
   delete currentDraft.isAnimated;
+  return {labelPhotoColorUnavailable};
 }
 
 function setVinylMigrationNavigationBusy(busy) {
@@ -29038,6 +29049,7 @@ async function readDominantLabelPhotoColor(url, photo) {
 }
 const labelPhotoColors = new WeakMap();
 let savingLabelPhotoDraft = null;
+const acknowledgedLabelPhotoColorFailures = new WeakMap();
 
 function isAutomaticLabelPhoto(layer) {
   return layer.type === 'Label' && layer.logoSource === 'reference' && layer.logoAutoBackground
@@ -29065,6 +29077,8 @@ async function saveLabelEditorWithPhotoColor() {
   if (!photo) { finishLabelEditor(true); return; }
   const key = labelPhotoCropKey(photo);
   const initial = draft.baseColor;
+  const status = document.getElementById('labelPhotoColorStatus');
+  status.textContent = 'Grundfarbe wird ermittelt …';
   const button = document.getElementById('saveVinylEditorBtn');
   savingLabelPhotoDraft = draft;
   button.disabled = true;
@@ -29072,7 +29086,17 @@ async function saveLabelEditorWithPhotoColor() {
     const color = await resolveLabelPhotoColor(photo);
     if (labelEditorDraft !== draft) return;
     if (!draft.layers.includes(photo) || labelPhotoCropKey(photo) !== key) return;
-    if (color && photo.logoAutoBackground && draft.baseColor === initial) draft.baseColor = color;
+    status.textContent = '';
+    if (photo.logoAutoBackground && draft.baseColor === initial) {
+      if (color) {
+        draft.baseColor = color;
+        photo.logoHasSampledBackground = true;
+      } else if (acknowledgedLabelPhotoColorFailures.get(photo) !== key) {
+        acknowledgedLabelPhotoColorFailures.set(photo,key);
+        status.textContent = 'Die Farbe konnte aus diesem Ausschnitt nicht gelesen werden. Wähle eine Grundfarbe oder klicke erneut auf „Label speichern“, um die bisherige Farbe zu behalten.';
+        return;
+      }
+    }
     finishLabelEditor(true);
   } finally {
     if (savingLabelPhotoDraft === draft) {
@@ -29094,7 +29118,7 @@ function selectMainLabelPhoto(record, url) {
     layer = {id:Math.random().toString(36).slice(2),type:'Label'};
     record.labelLayers.unshift(layer);
   }
-  Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
+  Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoHasSampledBackground:false,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
   renderVinylEditor(); scheduleVinylEditorPreview();
   return true;
 }
@@ -29102,7 +29126,7 @@ function selectMainLabelPhoto(record, url) {
 function selectReferencePhotoForLabel(layer, url) {
   const safeUrl = safeDiscogsLogoUrl(url);
   if (!safeUrl || !labelEditorDraft?.layers.includes(layer)) return false;
-  Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
+  Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoHasSampledBackground:false,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
   discogsLogoStatus.set(layer,'Release-Foto als Labelbild übernommen.');
   renderVinylEditor(); scheduleVinylEditorPreview();
   return true;
@@ -29283,6 +29307,14 @@ for (const [field,min,max] of [['logoWidth',LABEL_WIDTH_MIN,LABEL_WIDTH_MAX],['l
   input.min = min;
   input.max = max;
 }
+document.getElementById('labelPhotoBaseColor').addEventListener('input',event => {
+  const photo = getActiveLabelPhoto();
+  if (!photo) return;
+  photo.logoAutoBackground = false;
+  labelEditorDraft.baseColor = event.target.value;
+  document.getElementById('labelPhotoColorStatus').textContent = 'Grundfarbe manuell gewählt.';
+  scheduleVinylEditorPreview();
+});
 labelPhotoSettings.addEventListener('input',event => {
   const field = event.target.dataset.photoField;
   const layer = getActiveLabelPhoto();
@@ -29503,14 +29535,16 @@ document.getElementById('saveVinylEditorBtn').addEventListener('click', async ()
     await commitVinylMigrationItem(true);
     return;
   }
+  let result;
   try {
-    await applyVinylEditorDesignToDraft();
+    result = await applyVinylEditorDesignToDraft();
   } catch (error) {
     await showAlert(error instanceof Error ? error.message : 'Das Picture-Disc-Bild konnte nicht gespeichert werden.');
     return;
   }
   updateVinylDesignSummary();
   closeVinylEditor();
+  if (result?.labelPhotoColorUnavailable) await showAlert('Die Grundfarbe konnte beim Labelfoto nicht automatisch ermittelt werden. Unter „Label bearbeiten“ kannst du die Farbe manuell setzen.');
 });
 
 document.getElementById('fOwned').addEventListener('change', refreshStorageFields);
