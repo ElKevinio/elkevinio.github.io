@@ -7644,6 +7644,12 @@ body:not(.fullscreen-player-open) #albumQueuePanel:not([hidden]) {
   .discogs-label-art { position:absolute; width:calc(30% / var(--vinyl-size, 1)); height:calc(30% / var(--vinyl-size, 1)); left:50%; top:50%; transform:translate(-50%, -50%); overflow:hidden; border-radius:50%; z-index:2; pointer-events:none; }
   .discogs-label-art.is-enlarged { inset:0; width:100%; height:100%; transform:none; }
   .discogs-label-logo { position:absolute; object-fit:contain; transform-origin:center; }
+  .is-label-editor #vinylEditorDisc, .discogs-label-art.is-enlarged .discogs-label-logo { cursor:grab; }
+  .discogs-label-art.is-enlarged .discogs-label-logo { pointer-events:auto; touch-action:none; }
+  .is-label-editor #vinylEditorDisc.is-label-dragging, #vinylEditorDisc.is-label-dragging .discogs-label-logo { cursor:grabbing; }
+  .label-zoom-controls { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px; align-items:end; }
+  .label-zoom-controls button { min-width:36px; padding-inline:8px; }
+  .label-zoom-controls label { min-width:0; }
   .discogs-label-effect { position:absolute; inset:0; background-size:100% 100%; }
   .vinyl-card-preview::before, .vinyl-editor-disc::before, .fullscreen-player-vinyl::before { z-index:3; }
 
@@ -9850,7 +9856,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
         <div class="vinyl-editor-actions">
           <button type="button" id="addVinylLayerBtn" class="small primary">+ Effekt-Ebene</button>
         </div>
-<details class="editor-help"><summary>Bedienhilfe</summary><p class="settings-panel-hint" id="shapeDragHint">Form-Ebene anklicken und die Form in der Vorschau ziehen. Position und Größe lassen sich auch über die Felder einstellen.</p></details><div id="vinylLayerList" class="vinyl-editor-layer-list"></div>
+<details class="editor-help"><summary>Bedienhilfe</summary><p class="settings-panel-hint" id="shapeDragHint">Form-Ebene anklicken und die Form in der Vorschau ziehen. Label-Bilder lassen sich direkt ziehen. Position und Größe lassen sich auch über die Felder einstellen.</p></details><div id="vinylLayerList" class="vinyl-editor-layer-list"></div>
       </section>
     </div>
     <div class="vinyl-editor-footer">
@@ -16364,6 +16370,32 @@ function normalizeColors(colors) {
 }
 
 const VINYL_EFFECT_TYPES = ['VollFarbe', 'Streifen Random', 'Punkte Random', 'Quadrate Random', 'Marble Random', 'Farbe Innen', 'Liquid', 'Kreis', 'Quadrat', 'Rechteck', 'Halbkreis', 'Dreieck', 'Label'];
+const LABEL_WIDTH_MIN = 0.1;
+const LABEL_WIDTH_MAX = 10000;
+const LABEL_OFFSET_MAX = 10000;
+
+function getLabelArtworkWidth(layer) {
+  const width = Number(layer.logoWidth);
+  const fallback = layer.logoSource === 'reference' ? 100 : 50;
+  return Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Number.isFinite(width) && width > 0 ? width : fallback));
+}
+
+function clampLabelOffset(value) {
+  return Math.max(-LABEL_OFFSET_MAX, Math.min(LABEL_OFFSET_MAX, Number(value) || 0));
+}
+
+function getLabelArtworkY(layer) {
+  return clampLabelOffset(layer.logoY ?? (layer.logoSource === 'reference' ? 0 : layer.logoPosition === 'bottom' ? 61 : 16));
+}
+
+function zoomLabelArtwork(layer, direction) {
+  const width = getLabelArtworkWidth(layer);
+  const next = Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Math.round(width * 1.15 ** direction * 100) / 100));
+  const halfHeightRatio = layer.logoSource === 'reference' ? 0.5 : 0.23;
+  layer.logoY = clampLabelOffset(Math.round((getLabelArtworkY(layer) + (width - next) * halfHeightRatio) * 100) / 100);
+  layer.logoWidth = next;
+}
+
 const VINYL_EFFECT_LABELS = {
   'VollFarbe': 'Vollfarbe',
   'Streifen Random': 'Streifen',
@@ -16507,9 +16539,9 @@ function normalizeVinylDesign(item) {
             logoSource: layer.logoSource === 'reference' ? 'reference' : 'logo',
             logoAutoBackground: layer.logoAutoBackground === true,
             logoPosition: layer.logoPosition === 'bottom' ? 'bottom' : 'top',
-            logoWidth: Math.max(10, Math.min(200, Number(layer.logoWidth) || 50)),
-            logoX: Math.max(-100, Math.min(100, Number(layer.logoX) || 0)),
-            logoY: Math.max(-100, Math.min(100, Number.isFinite(Number(layer.logoY)) && layer.logoY != null ? Number(layer.logoY) : layer.logoPosition === 'bottom' ? 61 : 16)),
+            logoWidth: getLabelArtworkWidth(layer),
+            logoX: clampLabelOffset(layer.logoX),
+            logoY: getLabelArtworkY(layer),
             logoRotation: Math.max(-180, Math.min(180, Number(layer.logoRotation) || 0))
           } : {}),
           x: Math.max(-100, Math.min(100, Number(layer.x) || 0)),
@@ -16633,10 +16665,10 @@ function getLabelLayerMarkup(record, enlarged = false) {
   if (!layers?.some(layer => layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl))) return '';
   const backgroundPhoto=layers.find(layer=>layer.type==='Label' && layer.logoAutoBackground && safeDiscogsLogoUrl(layer.logoUrl));
   const background=backgroundPhoto ? `<img class="discogs-label-photo-fill" src="${escapeHtml(safeDiscogsLogoUrl(backgroundPhoto.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false">` : '';
-  const content = [...layers].reverse().map(layer => {
+  const content = [...layers].reverse().map((layer, index) => {
     if (layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl)) {
-      const width = Math.max(10, Math.min(200, Number(layer.logoWidth) || 50));
-      return `<img class="discogs-label-logo" src="${escapeHtml(safeDiscogsLogoUrl(layer.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false" style="mix-blend-mode:${layer.logoBackground === 'light' ? 'multiply' : layer.logoBackground === 'dark' ? 'screen' : 'normal'};width:${width}%;height:${layer.logoSource === 'reference' ? width : width * 23 / 50}%;left:${50+(Number(layer.logoX)||0)-width/2}%;top:${layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)}%;transform:rotate(${Number(layer.logoRotation)||0}deg);">`;
+      const width = getLabelArtworkWidth(layer);
+      return `<img class="discogs-label-logo"${enlarged ? ` data-label-preview-index="${layers.length - index - 1}"` : ''} src="${escapeHtml(safeDiscogsLogoUrl(layer.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false" style="mix-blend-mode:${layer.logoBackground === 'light' ? 'multiply' : layer.logoBackground === 'dark' ? 'screen' : 'normal'};width:${width}%;height:${layer.logoSource === 'reference' ? width : width * 23 / 50}%;left:${50+(Number(layer.logoX)||0)-width/2}%;top:${layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)}%;transform:rotate(${Number(layer.logoRotation)||0}deg);">`;
     }
     return `<span class="discogs-label-effect" style="background-image:${getVinylSvgData({layers:[layer],labelArtwork:true})}"></span>`;
   }).join('');
@@ -16660,7 +16692,7 @@ function getVinylSvgData(record) {
     const end = Number(layer.endAngle ?? 360);
     if (layer.type === 'Label' && record.labelArtwork) {
       const image = safeLabelLogoData(layer.logoDataUrl);
-      const width = Math.max(10, Math.min(200, Number(layer.logoWidth) || 50)) * 4;
+      const width = getLabelArtworkWidth(layer) * 4;
       const y = (layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)) * 4;
       const x = 200 + (Number(layer.logoX) || 0) * 4 - width / 2;
       const height = layer.logoSource === 'reference' ? width : width * 92 / 200;
@@ -16900,9 +16932,13 @@ function renderVinylLayerDetailControls(layer) {
       <label>Bildhintergrund<select data-layer-field="logoBackground"><option value="original" ${!['light','dark'].includes(layer.logoBackground) ? 'selected' : ''}>Original</option><option value="light" ${layer.logoBackground === 'light' ? 'selected' : ''}>Weiß ausblenden</option><option value="dark" ${layer.logoBackground === 'dark' ? 'selected' : ''}>Schwarz ausblenden</option></select></label>
       <details class="editor-help vinyl-logo-help"><summary>Hintergrund · Hilfe</summary><p class="settings-panel-hint">Optische Überblendung: Weiß ausblenden eignet sich für dunkle Logos, Schwarz ausblenden für helle Logos. Andere Bildfarben können sich dabei mit der Label-Farbe mischen.</p></details>
       <label>Platzierung<select data-layer-field="logoPosition"><option value="top" ${layer.logoPosition !== 'bottom' ? 'selected' : ''}>Oben</option><option value="bottom" ${layer.logoPosition === 'bottom' ? 'selected' : ''}>Unten</option></select></label>
-      <label>Breite %<input type="number" data-layer-field="logoWidth" min="10" max="200" data-range-neutral="${layer.logoSource === 'reference' ? 100 : 50}" value="${layer.logoWidth || 50}"></label>
-      <label>Horizontal %<input type="number" data-layer-field="logoX" min="-100" max="100" data-range-neutral="0" value="${layer.logoX ?? 0}"></label>
-      <label>Vertikal %<input type="number" data-layer-field="logoY" min="-100" max="100" data-range-neutral="${layer.logoSource === 'reference' ? 0 : layer.logoPosition === 'bottom' ? 61 : 16}" value="${layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)}"></label>
+      <div class="label-zoom-controls">
+        <button type="button" data-label-zoom="-1" aria-label="Label verkleinern">−</button>
+        <label>Zoom %<input type="number" data-layer-field="logoWidth" min="${LABEL_WIDTH_MIN}" max="${LABEL_WIDTH_MAX}" step="0.01" value="${getLabelArtworkWidth(layer)}"></label>
+        <button type="button" data-label-zoom="1" aria-label="Label vergrößern">+</button>
+      </div>
+      <label>Horizontal %<input type="number" data-layer-field="logoX" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.01" value="${layer.logoX ?? 0}"></label>
+      <label>Vertikal %<input type="number" data-layer-field="logoY" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.01" value="${getLabelArtworkY(layer)}"></label>
       <label>Drehung °<input type="number" data-layer-field="logoRotation" min="-180" max="180" data-range-neutral="0" value="${layer.logoRotation ?? 0}"></label>
       <button type="button" data-reset-logo-transform>Position &amp; Größe zurücksetzen</button>
       <p class="settings-panel-hint" role="status">${escapeHtml(discogsLogoStatus.get(layer) || (layer.logoDataUrl || layer.logoUrl ? 'Logo gespeichert.' : 'Wähle ein Label, um sein Logo zu laden.'))}</p>
@@ -29091,11 +29127,23 @@ document.getElementById('vinylLayerList').addEventListener('click', event => {
     else openDiscogsReleasePictures('label', layer);
     return;
   }
+  const zoom = event.target.closest('[data-label-zoom]');
+  if (zoom) {
+    const row = zoom.closest('[data-layer-index]');
+    const layer = editorRecord().layers[Number(row.dataset.layerIndex)];
+    if (layer?.type !== 'Label') return;
+    zoomLabelArtwork(layer, Number(zoom.dataset.labelZoom));
+    row.querySelector('[data-layer-field="logoWidth"]').value = layer.logoWidth;
+    row.querySelector('[data-layer-field="logoY"]').value = layer.logoY;
+    scheduleVinylEditorPreview();
+    return;
+  }
   const reset = event.target.closest('[data-reset-logo-transform]');
   if (reset) {
     const layer = editorRecord().layers[Number(reset.closest('[data-layer-index]').dataset.layerIndex)];
     if (layer?.type === 'Label') {
-      Object.assign(layer,{logoWidth:50,logoX:0,logoY:layer.logoPosition === 'bottom' ? 61 : 16,logoRotation:0});
+      const isReference = layer.logoSource === 'reference';
+      Object.assign(layer,{logoWidth:isReference ? 100 : 50,logoX:0,logoY:isReference ? 0 : layer.logoPosition === 'bottom' ? 61 : 16,logoRotation:0});
       renderVinylEditor(); scheduleVinylEditorPreview();
     }
     return;
@@ -29127,27 +29175,51 @@ document.getElementById('vinylLayerList').addEventListener('pointerdown', event 
   if (row) selectedShapeIndex = Number(row.dataset.layerIndex);
 });
 let shapeDrag = null;
-document.getElementById('vinylEditorDisc').addEventListener('pointerdown', event => {
-  if (!vinylEditorDesign || (!labelEditorDraft && vinylEditorDesign.discStyle === 'picture-disc')) return;
-  const layer = editorRecord().layers[selectedShapeIndex];
-  if (!layer || !VINYL_SHAPES.includes(layer.type)) return;
-  const disc = event.currentTarget;
-  shapeDrag = {id:event.pointerId, layer, x:event.clientX, y:event.clientY, startX:layer.x || 0, startY:layer.y || 0, size:disc.getBoundingClientRect().width};
-  disc.setPointerCapture(event.pointerId);
+const vinylLayerPreview = document.getElementById('vinylEditorDisc');
+vinylLayerPreview.addEventListener('pointerdown', event => {
+  if (!vinylEditorDesign || shapeDrag || (event.pointerType === 'mouse' && event.button !== 0)
+    || (!labelEditorDraft && vinylEditorDesign.discStyle === 'picture-disc')) return;
+  const layers = editorRecord().layers;
+  const hit = labelEditorDraft ? event.target.closest('[data-label-preview-index]') : null;
+  let index = hit ? Number(hit.dataset.labelPreviewIndex) : selectedShapeIndex;
+  if (labelEditorDraft && !hit && !VINYL_SHAPES.includes(layers[index]?.type)
+    && !(layers[index]?.type === 'Label' && (layers[index].logoUrl || layers[index].logoDataUrl))) {
+    index = layers.findIndex(layer => layer.type === 'Label' && (layer.logoUrl || layer.logoDataUrl));
+  }
+  const layer = layers[index];
+  if (!layer) return;
+  const isLogo = Boolean(labelEditorDraft && layer.type === 'Label' && (layer.logoUrl || layer.logoDataUrl));
+  if (!isLogo && !VINYL_SHAPES.includes(layer.type)) return;
+  selectedShapeIndex = index;
+  const bounds = vinylLayerPreview.getBoundingClientRect();
+  const fields = isLogo ? ['logoX','logoY'] : ['x','y'];
+  shapeDrag = {id:event.pointerId, layer, index, fields, isLogo, x:event.clientX, y:event.clientY,
+    startX:layer[fields[0]] || 0, startY:isLogo ? getLabelArtworkY(layer) : layer.y || 0,
+    width:Math.max(1,bounds.width), height:Math.max(1,bounds.height)};
+  vinylLayerPreview.classList.toggle('is-label-dragging',isLogo);
+  vinylLayerPreview.setPointerCapture(event.pointerId);
   event.preventDefault();
 });
-document.getElementById('vinylEditorDisc').addEventListener('pointermove', event => {
+vinylLayerPreview.addEventListener('pointermove', event => {
   if (!shapeDrag || shapeDrag.id !== event.pointerId) return;
   const d = shapeDrag;
-  d.layer.x = Math.max(-100, Math.min(100, Math.round(d.startX + (event.clientX-d.x)/d.size*200)));
-  d.layer.y = Math.max(-100, Math.min(100, Math.round(d.startY + (event.clientY-d.y)/d.size*200)));
-  for (const field of ['x','y']) {
-    const input = document.querySelector(`#vinylLayerList [data-layer-index="${selectedShapeIndex}"] [data-layer-field="${field}"]`);
+  const scale = d.isLogo ? 100 : 200;
+  const values = [d.startX + (event.clientX-d.x)/d.width*scale,d.startY + (event.clientY-d.y)/d.height*scale];
+  d.fields.forEach((field, index) => {
+    const value = values[index];
+    d.layer[field] = d.isLogo ? clampLabelOffset(Math.round(value * 100) / 100) : Math.max(-100, Math.min(100, Math.round(value)));
+    const input = document.querySelector(`#vinylLayerList [data-layer-index="${d.index}"] [data-layer-field="${field}"]`);
     if (input) input.value = d.layer[field];
-  }
+  });
   scheduleVinylEditorPreview();
 });
-for (const type of ['pointerup','pointercancel']) document.getElementById('vinylEditorDisc').addEventListener(type, () => { shapeDrag = null; });
+for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+  vinylLayerPreview.addEventListener(type, event => {
+    if (shapeDrag?.id !== event.pointerId) return;
+    shapeDrag = null;
+    vinylLayerPreview.classList.remove('is-label-dragging');
+  });
+}
 document.getElementById('vinylBaseColor').addEventListener('input', event => {
   editorRecord().baseColor = event.target.value;
   if(labelEditorDraft)editorRecord().layers.forEach(layer=>{if(layer.type==='Label')layer.logoAutoBackground=false;});
