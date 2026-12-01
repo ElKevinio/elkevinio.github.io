@@ -17685,9 +17685,15 @@ function navigateOwnedAlbumReview(targetIndex) {
 async function applyVinylEditorDesignToDraft() {
   if (!currentDraft || !vinylEditorDesign) return;
   const draft=currentDraft,design=vinylEditorDesign;
-  await Promise.all([...labelPhotoColorTasks]);
+  const designToApply = JSON.parse(JSON.stringify(design));
+  await Promise.all(design.records.map(async (record,index) => {
+    const photoIndex = record.labelLayers?.findIndex(isAutomaticLabelPhoto) ?? -1;
+    if (photoIndex < 0) return;
+    const photo = record.labelLayers[photoIndex];
+    const color = await resolveLabelPhotoColor(photo,designToApply.records[index].labelLayers[photoIndex]);
+    if (color) designToApply.records[index].labelColor = color;
+  }));
   if(currentDraft!==draft || vinylEditorDesign!==design)return;
-  const designToApply = JSON.parse(JSON.stringify(vinylEditorDesign));
   if (designToApply.discStyle === 'picture-disc') {
     const pictureSource = vinylEditorOriginalPictureDataUrl
       || designToApply.cdImageDataUrl
@@ -28753,7 +28759,7 @@ document.getElementById('cancelVinylEditorBtn').addEventListener('click', () => 
   else closeVinylEditor();
 });
 document.getElementById('vinylMigrationNextBtn').addEventListener('click', () => {
-  if (finishLabelEditor(true)) return;
+  if (labelEditorDraft) return saveLabelEditorWithPhotoColor();
   return commitVinylMigrationItem(true);
 });
 document.getElementById('vinylMigrationPrevBtn').addEventListener('click', () => {
@@ -28985,13 +28991,28 @@ document.getElementById('vinylReferenceOpacity').addEventListener('input',event 
 const discogsReleasePictures = new Map();
 let releasePictureDialog = null;
 let releasePictureRequest = 0;
-function meanLabelPhotoColor(pixels) {
-  let red=0,green=0,blue=0,weight=0;
-  for(let i=0;i<pixels.length;i+=4){const alpha=pixels[i+3]/255;red+=pixels[i]*alpha;green+=pixels[i+1]*alpha;blue+=pixels[i+2]*alpha;weight+=alpha;}
-  if(!weight)return null;
-  return '#'+[red,green,blue].map(value=>Math.round(value/weight).toString(16).padStart(2,'0')).join('');
+function dominantLabelPhotoColor(pixels) {
+  const buckets = new Map();
+  for (let i=0; i<pixels.length; i+=4) {
+    const [red,green,blue,opacity] = [pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]];
+    if (!opacity) continue;
+    const key = (red >> 5) * 64 + (green >> 5) * 8 + (blue >> 5);
+    const bucket = buckets.get(key) || {red:0,green:0,blue:0,weight:0};
+    bucket.red += red * opacity;
+    bucket.green += green * opacity;
+    bucket.blue += blue * opacity;
+    bucket.weight += opacity;
+    buckets.set(key,bucket);
+  }
+  let dominant;
+  for (const bucket of buckets.values()) {
+    if (!dominant || bucket.weight > dominant.weight) dominant = bucket;
+  }
+  if (!dominant) return null;
+  return '#' + [dominant.red,dominant.green,dominant.blue]
+    .map(value => Math.round(value / dominant.weight).toString(16).padStart(2,'0')).join('');
 }
-async function readLabelPhotoMean(url) {
+async function readDominantLabelPhotoColor(url, photo) {
   const image=await new Promise((resolve,reject)=>{
     const image=new Image();
     const timer=setTimeout(()=>{image.onload=image.onerror=null;reject(new Error('Bildfarben nicht verfügbar'));},8000);
@@ -29001,24 +29022,66 @@ async function readLabelPhotoMean(url) {
   });
   const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
   const ctx=canvas.getContext('2d');if(!ctx)return null;
-  ctx.drawImage(image,0,0,32,32);
-  return meanLabelPhotoColor(ctx.getImageData(0,0,32,32).data);
+  ctx.beginPath();
+  ctx.arc(16,16,16,0,2 * Math.PI);
+  ctx.clip();
+  const width = getLabelArtworkWidth(photo) * 32 / 100;
+  const scale = width / Math.max(image.naturalWidth,image.naturalHeight);
+  const x = 16 + clampLabelOffset(photo.logoX) * 32 / 100;
+  const y = getLabelArtworkY(photo) * 32 / 100 + width / 2;
+  const imageWidth = image.naturalWidth * scale;
+  const imageHeight = image.naturalHeight * scale;
+  ctx.translate(x,y);
+  ctx.rotate((Number(photo.logoRotation) || 0) * Math.PI / 180);
+  ctx.drawImage(image,-imageWidth / 2,-imageHeight / 2,imageWidth,imageHeight);
+  return dominantLabelPhotoColor(ctx.getImageData(0,0,32,32).data);
 }
-const labelPhotoColorTasks=new Set();
-function queueLabelPhotoColor(owner,layer) {
-  const design=vinylEditorDesign,url=layer.logoUrl,initial=owner===labelEditorDraft?owner.baseColor:owner.labelColor;
-  const task=readLabelPhotoMean(url).then(color=>{
-    if(!color || !layer.logoAutoBackground || vinylEditorDesign!==design || layer.logoUrl!==url)return;
-    const record=design.records.find(entry=>entry.labelLayers?.includes(layer));
-    if(record && record.labelColor===initial)record.labelColor=color;
-    if(owner===labelEditorDraft && owner.layers.includes(layer) && owner.baseColor===initial)owner.baseColor=color;
-    // The user may have opened fine editing while the picture was loading.
-    if(record===design.records[activeVinylIndex] && labelEditorDraft?.baseColor===initial && labelEditorDraft.layers.some(entry=>entry.logoUrl===url))labelEditorDraft.baseColor=color;
-    if(record || owner===labelEditorDraft){renderVinylEditor();scheduleVinylEditorPreview();}
-  }).catch(()=>{}).finally(()=>labelPhotoColorTasks.delete(task));
-  labelPhotoColorTasks.add(task);
-  return task;
+const labelPhotoColors = new WeakMap();
+let savingLabelPhotoDraft = null;
+
+function isAutomaticLabelPhoto(layer) {
+  return layer.type === 'Label' && layer.logoSource === 'reference' && layer.logoAutoBackground
+    && Boolean(safeDiscogsLogoUrl(layer.logoUrl));
 }
+
+function labelPhotoCropKey(photo) {
+  return JSON.stringify([photo.logoUrl,getLabelArtworkWidth(photo),clampLabelOffset(photo.logoX),
+    getLabelArtworkY(photo),Number(photo.logoRotation) || 0]);
+}
+
+function resolveLabelPhotoColor(layer, photo = {...layer}) {
+  const key = labelPhotoCropKey(photo);
+  const cached = labelPhotoColors.get(layer);
+  if (cached?.key === key) return cached.result;
+  const result = readDominantLabelPhotoColor(photo.logoUrl,photo).catch(() => null);
+  labelPhotoColors.set(layer,{key,result});
+  return result;
+}
+
+async function saveLabelEditorWithPhotoColor() {
+  const draft = labelEditorDraft;
+  if (!draft || savingLabelPhotoDraft === draft) return;
+  const photo = draft.layers.find(isAutomaticLabelPhoto);
+  if (!photo) { finishLabelEditor(true); return; }
+  const key = labelPhotoCropKey(photo);
+  const initial = draft.baseColor;
+  const button = document.getElementById('saveVinylEditorBtn');
+  savingLabelPhotoDraft = draft;
+  button.disabled = true;
+  try {
+    const color = await resolveLabelPhotoColor(photo);
+    if (labelEditorDraft !== draft) return;
+    if (!draft.layers.includes(photo) || labelPhotoCropKey(photo) !== key) return;
+    if (color && photo.logoAutoBackground && draft.baseColor === initial) draft.baseColor = color;
+    finishLabelEditor(true);
+  } finally {
+    if (savingLabelPhotoDraft === draft) {
+      savingLabelPhotoDraft = null;
+      button.disabled = false;
+    }
+  }
+}
+
 let releasePicturePurpose = 'picture';
 let releasePictureLabelLayer = null;
 let releasePictureLabelRecord = null;
@@ -29032,7 +29095,6 @@ function selectMainLabelPhoto(record, url) {
     record.labelLayers.unshift(layer);
   }
   Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
-  queueLabelPhotoColor(record,layer);
   renderVinylEditor(); scheduleVinylEditorPreview();
   return true;
 }
@@ -29041,7 +29103,6 @@ function selectReferencePhotoForLabel(layer, url) {
   const safeUrl = safeDiscogsLogoUrl(url);
   if (!safeUrl || !labelEditorDraft?.layers.includes(layer)) return false;
   Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:true,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
-  queueLabelPhotoColor(labelEditorDraft,layer);
   discogsLogoStatus.set(layer,'Release-Foto als Labelbild übernommen.');
   renderVinylEditor(); scheduleVinylEditorPreview();
   return true;
@@ -29437,7 +29498,7 @@ document.getElementById('vinylLayerList').addEventListener('click', event => {
   scheduleVinylEditorPreview();
 });
 document.getElementById('saveVinylEditorBtn').addEventListener('click', async () => {
-  if (finishLabelEditor(true)) return;
+  if (labelEditorDraft) { await saveLabelEditorWithPhotoColor(); return; }
   if (vinylMigrationActive) {
     await commitVinylMigrationItem(true);
     return;
