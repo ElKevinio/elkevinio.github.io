@@ -9898,9 +9898,9 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
             <button type="button" data-photo-zoom="1" aria-label="Foto vergrößern">+</button>
           </div>
           <div class="label-photo-fields">
-            <label>Horizontal %<input type="number" data-photo-field="logoX" step="0.01"></label>
-            <label>Vertikal %<input type="number" data-photo-field="logoY" step="0.01"></label>
-            <label>Drehung °<input type="number" data-photo-field="logoRotation" min="-180" max="180" step="1"></label>
+            <label>Horizontal %<input type="number" data-photo-field="logoX" step="0.1" inputmode="decimal"></label>
+            <label>Vertikal %<input type="number" data-photo-field="logoY" step="0.1" inputmode="decimal"></label>
+            <label>Drehung °<input type="number" data-photo-field="logoRotation" min="-180" max="180" step="1" inputmode="decimal"></label>
           </div>
           <label>Grundfarbe <input type="color" id="labelPhotoBaseColor"></label>
           <p id="labelPhotoColorStatus" class="settings-panel-hint" role="status"></p>
@@ -11834,7 +11834,7 @@ function startCloudCollectionLiveSync(uid) {
     if(Number(snapshot.data().collectionRevision || 0)===Number(cloudRootCache?.data?.collectionRevision || 0))return;
     pendingCloudSave=true;
     updateCloudSyncIndicator();
-    scheduleCloudSave(400);
+    if (!cloudSaveDebounceTimer) scheduleCloudSave(400);
   },error=>console.warn('Live-Synchronisierung konnte nicht aktualisiert werden:',error));
 }
 
@@ -11936,7 +11936,7 @@ async function performCloudDataSaveNow(allowRemoteView = false) {
         ? 1500 // nur während des Speicherns weiter geändert
         : (availableWrites === 0 ? Math.max(1000, 60000 - (Date.now() - cloudWriteWindowStartedAt)) : 60000);
       updateCloudSyncBanner('Änderungen werden in Firebase in kleinen, gedrosselten Paketen synchronisiert …');
-      scheduleCloudSave(waitMs, allowRemoteView);
+      if (!result.complete || !cloudSaveDebounceTimer) scheduleCloudSave(waitMs, allowRemoteView);
     } else {
       updateCloudSyncBanner('Änderungen wurden mit Firebase synchronisiert.', 'synced');
     }
@@ -12040,14 +12040,14 @@ function scheduleCloudRetry(delay, allowRemoteView = false) {
   }, delay);
 }
 
-function saveCloudDataDebounced(allowRemoteView = false) {
+function saveCloudDataDebounced(allowRemoteView = false, delay = 2000) {
   if (!currentUid || cloudAccountReadyUid !== currentUid || auth.currentUser?.uid !== currentUid || (!viewingOwnCollection && !allowRemoteView)) return;
   if (suppressNextCloudSave) { suppressNextCloudSave = false; return; }
   pendingCloudSave = true;
   cloudChangeRevision += 1;
   persistPendingCloudSnapshot();
   updateCloudSyncIndicator();
-  scheduleCloudSave(300, allowRemoteView);
+  scheduleCloudSave(delay, allowRemoteView);
   updateCloudSyncBanner(getPendingCloudStatusMessage());
 }
 
@@ -12699,7 +12699,7 @@ function saveOwnCollectionData(syncWhileViewingRemote = false) {
     const titleDisplay = document.getElementById('collectionTitleDisplay');
     if (titleDisplay) titleDisplay.textContent = ownCollectionTitle;
   }
-  saveCloudDataDebounced(syncWhileViewingRemote);
+  saveCloudDataDebounced(syncWhileViewingRemote, 300);
 }
 
 async function showOwnCollection() {
@@ -16339,9 +16339,9 @@ function getLabelArtworkY(layer) {
   return clampLabelOffset(layer.logoY ?? (layer.logoSource === 'reference' ? 0 : layer.logoPosition === 'bottom' ? 61 : 16));
 }
 
-function zoomLabelArtwork(layer, direction) {
+function zoomLabelArtwork(layer, widthDelta) {
   const width = getLabelArtworkWidth(layer);
-  const next = Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Math.round((width + direction) * 100) / 100));
+  const next = Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Math.round((width + widthDelta) * 100) / 100));
   const halfHeightRatio = layer.logoSource === 'reference' ? 0.5 : 0.23;
   layer.logoY = clampLabelOffset(Math.round((getLabelArtworkY(layer) + (width - next) * halfHeightRatio) * 100) / 100);
   layer.logoWidth = next;
@@ -16890,9 +16890,9 @@ function renderVinylLayerDetailControls(layer) {
         <label>Zoom %<input type="number" data-layer-field="logoWidth" min="${LABEL_WIDTH_MIN}" max="${LABEL_WIDTH_MAX}" step="0.1" value="${getLabelArtworkWidth(layer)}"></label>
         <button type="button" data-label-zoom="1" aria-label="Label vergrößern">+</button>
       </div>
-      <label>Horizontal %<input type="number" data-layer-field="logoX" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.01" value="${layer.logoX ?? 0}"></label>
-      <label>Vertikal %<input type="number" data-layer-field="logoY" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.01" value="${getLabelArtworkY(layer)}"></label>
-      <label>Drehung °<input type="number" data-layer-field="logoRotation" min="-180" max="180" data-range-neutral="0" value="${layer.logoRotation ?? 0}"></label>
+      <label>Horizontal %<input type="number" data-layer-field="logoX" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.1" inputmode="decimal" value="${layer.logoX ?? 0}"></label>
+      <label>Vertikal %<input type="number" data-layer-field="logoY" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.1" inputmode="decimal" value="${getLabelArtworkY(layer)}"></label>
+      <label>Drehung °<input type="number" data-layer-field="logoRotation" min="-180" max="180" step="1" inputmode="decimal" value="${layer.logoRotation ?? 0}"></label>
       <button type="button" data-reset-logo-transform>Position &amp; Größe zurücksetzen</button>
       <p class="settings-panel-hint" role="status">${escapeHtml(discogsLogoStatus.get(layer) || (layer.logoDataUrl || layer.logoUrl ? 'Logo gespeichert.' : 'Wähle ein Label, um sein Logo zu laden.'))}</p>
       ${layer.labelId ? `<a href="https://www.discogs.com/label/${layer.labelId}" target="_blank" rel="noopener noreferrer">Label auf Discogs</a>` : ''}`;
@@ -16930,9 +16930,16 @@ function getActiveLabelPhoto() {
     && (layer.logoUrl || layer.logoDataUrl));
 }
 
+function syncLabelEditorColor(color) {
+  for (const id of ['vinylBaseColor', 'vinylLabelColor', 'labelPhotoBaseColor']) {
+    const input = document.getElementById(id);
+    input.value = color;
+    input.parentElement.style.setProperty('--swatch-color', color);
+  }
+}
+
 function syncLabelPhotoControls(layer) {
   const panel = document.getElementById('labelPhotoSettings');
-  document.getElementById('labelPhotoBaseColor').value = labelEditorDraft.baseColor;
   panel.querySelector('[data-photo-field="logoWidth"]').value = getLabelArtworkWidth(layer);
   panel.querySelector('[data-photo-field="logoX"]').value = layer.logoX ?? 0;
   panel.querySelector('[data-photo-field="logoY"]').value = getLabelArtworkY(layer);
@@ -16958,7 +16965,7 @@ function renderVinylEditor() {
   preview.classList.toggle('is-picture-disc', !labelEditorDraft && vinylEditorDesign.discStyle === 'picture-disc');
   preview.style.setProperty('--picture-background', vinylEditorDesign.pictureBackgroundColor);
   preview.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
-  preview.style.setProperty('--vinyl-label', getVinylLabelBackground(record));
+  preview.style.setProperty('--vinyl-label', (labelEditorDraft ? record.baseColor : getVinylLabelBackground(record)));
   preview.style.setProperty('--vinyl-art', getVinylSvgData(labelEditorDraft ? {...record, labelArtwork:true} : record));
   const previewDesign = vinylEditorOriginalPictureDataUrl
     ? { ...vinylEditorDesign, cdImagePreviewDataUrl: vinylEditorOriginalPictureDataUrl }
@@ -16992,7 +16999,8 @@ function renderVinylEditor() {
     ? 'Eigenes Bild gespeichert. Setze den Farbmarker an die gewünschte Stelle.'
     : vinylEditorDesign.cdImageUrl ? 'Externer Bild-Link ausgewählt.' : 'Aktuell wird das Albumcover verwendet.';
   document.getElementById('vinylBaseColor').value = record.baseColor;
-  document.getElementById('vinylLabelColor').value = record.labelColor;
+  document.getElementById('vinylLabelColor').value = labelEditorDraft ? record.baseColor : record.labelColor;
+  if (labelEditorDraft) syncLabelEditorColor(record.baseColor);
   document.getElementById('vinylTransparencyInput').value = record.transparency;
   document.getElementById('vinylTransparencyValue').textContent = `${record.transparency}%`;
   document.getElementById('vinylCountInput').value = vinylEditorDesign.records.length;
@@ -17024,7 +17032,7 @@ function renderVinylEditor() {
     </div>
   `).join('') || '<p class="settings-panel-hint">Noch keine Effekt-Ebenen. Die Platte bleibt einfarbig.</p>';
   if (labelEditorDraft) {
-    layerList.querySelectorAll('.vinyl-layer-detail-row input[type="number"]:not([data-layer-field="logoWidth"])').forEach(input => {
+    layerList.querySelectorAll('.vinyl-layer-detail-row input[type="number"]:not([data-layer-field^="logo"])').forEach(input => {
       input.type = 'range';
       input.step ||= '1';
       const output = document.createElement('output');
@@ -17039,6 +17047,7 @@ function renderVinylEditor() {
 function updateVinylEditorPreview() {
   if (!currentDraft || !vinylEditorDesign) return;
   const record = editorRecord();
+  if (labelEditorDraft) syncLabelEditorColor(record.baseColor);
   const preview = document.getElementById('vinylEditorDisc');
   const isCd = !labelEditorDraft && isCdItem(currentDraft);
   const editorBox = document.querySelector('#vinylEditorOverlay .vinyl-editor-box');
@@ -17048,7 +17057,7 @@ function updateVinylEditorPreview() {
   preview.classList.toggle('is-picture-disc', !labelEditorDraft && vinylEditorDesign.discStyle === 'picture-disc');
   preview.style.setProperty('--picture-background', vinylEditorDesign.pictureBackgroundColor);
   preview.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
-  preview.style.setProperty('--vinyl-label', getVinylLabelBackground(record));
+  preview.style.setProperty('--vinyl-label', (labelEditorDraft ? record.baseColor : getVinylLabelBackground(record)));
   preview.style.setProperty('--vinyl-art', getVinylSvgData(labelEditorDraft ? {...record, labelArtwork:true} : record));
   const previewDesign = vinylEditorOriginalPictureDataUrl
     ? { ...vinylEditorDesign, cdImagePreviewDataUrl: vinylEditorOriginalPictureDataUrl }
@@ -17411,6 +17420,27 @@ const finishPictureDrag = event => {
 vinylPicturePreview.addEventListener('pointerup', finishPictureDrag);
 vinylPicturePreview.addEventListener('pointercancel', finishPictureDrag);
 vinylPicturePreview.addEventListener('wheel', event => {
+  if (labelEditorDraft) {
+    const hit = event.target.closest('[data-label-preview-index]');
+    const layer = getActiveLabelPhoto()
+      || labelEditorDraft.layers[hit ? Number(hit.dataset.labelPreviewIndex) : selectedShapeIndex];
+    if (layer?.type !== 'Label' || !(layer.logoUrl || layer.logoDataUrl)) return;
+    event.preventDefault();
+    const width = getLabelArtworkWidth(layer);
+    zoomLabelArtwork(layer, width * Math.expm1(-event.deltaY * 0.002));
+    if (layer === getActiveLabelPhoto()) {
+      syncLabelPhotoControls(layer);
+    } else {
+      const index = labelEditorDraft.layers.indexOf(layer);
+      const row = document.querySelector(`#vinylLayerList [data-layer-index="${index}"]`);
+      if (row) {
+        row.querySelector('[data-layer-field="logoWidth"]').value = layer.logoWidth;
+        row.querySelector('[data-layer-field="logoY"]').value = layer.logoY;
+      }
+    }
+    scheduleVinylEditorPreview();
+    return;
+  }
   if (vinylEditorDesign?.discStyle !== 'picture-disc' || !event.target.closest('.cd-picture-art')) return;
   event.preventDefault();
   const transform = normalizePictureTransform(vinylEditorDesign.pictureTransform);
@@ -29057,6 +29087,7 @@ const discogsReleasePictures = new Map();
 let releasePictureDialog = null;
 let releasePictureRequest = 0;
 const pendingLabelPhotoColors = new WeakMap();
+const manuallyColoredLabelPhotos = new WeakSet();
 
 function openPendingLabelPhotoColor(continueSave) {
   const record = vinylEditorDesign?.records.find(entry => entry.labelLayers?.includes(pendingLabelPhotoColors.get(entry)));
@@ -29085,7 +29116,7 @@ function saveLabelEditorWithPhotoColor() {
   const photo = getActiveLabelPhoto();
   const changed = draft.baseColor !== record.labelColor
     || stableCloudJson(draft.layers) !== stableCloudJson(record.labelLayers || []);
-  if (!changed || !photo) {
+  if (!changed || !photo || manuallyColoredLabelPhotos.has(photo)) {
     finishLabelEditor(changed);
     return;
   }
@@ -29123,6 +29154,7 @@ function selectReferencePhotoForLabel(layer, url) {
   const safeUrl = safeDiscogsLogoUrl(url);
   if (!safeUrl || !labelEditorDraft?.layers.includes(layer)) return false;
   Object.assign(layer,{logoUrl:safeUrl,logoDataUrl:'',logoSource:'reference',logoAutoBackground:false,logoHasSampledBackground:false,logoBackground:'original',logoWidth:100,logoX:0,logoY:0,logoRotation:0});
+  manuallyColoredLabelPhotos.delete(layer);
   discogsLogoStatus.set(layer,'Release-Foto als Labelbild übernommen.');
   renderVinylEditor(); scheduleVinylEditorPreview();
   return true;
@@ -29307,7 +29339,10 @@ for (const [field,min,max] of [['logoWidth',LABEL_WIDTH_MIN,LABEL_WIDTH_MAX],['l
 document.getElementById('labelPhotoBaseColor').addEventListener('input',event => {
   const photo = getActiveLabelPhoto();
   if (!photo) return;
-  photo.logoAutoBackground = false;
+  for (const layer of labelEditorDraft.layers) {
+    if (layer.type === 'Label') layer.logoAutoBackground = false;
+  }
+  manuallyColoredLabelPhotos.add(photo);
   labelEditorDraft.baseColor = event.target.value;
   document.getElementById('labelPhotoColorStatus').textContent = 'Grundfarbe manuell gewählt.';
   scheduleVinylEditorPreview();
