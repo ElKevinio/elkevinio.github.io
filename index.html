@@ -1130,6 +1130,10 @@ const startupAccentColor = (() => {
   .name-chip-field .genre-chip-text { flex: 1 1 120px; font-size: 14px; }
   .genre-chip-label { cursor: text; }
   .vinyl-design-icon-btn { width: 38px; height: 38px; min-width: 38px; padding: 0; justify-content: center; }
+  #formSection.cover-review .album-editor-columns { display:block; }
+  #formSection.cover-review :is(.album-cover-meta, .album-identity-fields, .price-design-row, .select-row, #fNotes, #fStorageFields, #tracklistSection, #discogsAlternativeResults) { display:none !important; }
+  #formSection.cover-review #fCoverUrl { display:block !important; grid-column:1 / -1; }
+  #collectionReviewMode .form-actions { display:flex; flex-wrap:wrap; gap:8px; }
   .editor-select-field { display: grid; gap: 4px; flex: 1 1 150px; min-width: 130px; }
   .editor-select-field > span { color: var(--text-secondary); font-size: 11px; line-height: 1.2; }
   .editor-collapsible { border: 1px solid var(--border); border-radius: 7px; background: rgba(255,255,255,.02); }
@@ -8749,9 +8753,9 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 8h6M9 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>Hilfe &amp; Doku</span>
             </button>
-            <button type="button" id="reviewOwnedAlbumsBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Alle Alben in deinem Besitz nacheinander bearbeiten">
+            <button type="button" id="reviewOwnedAlbumsBtn" class="settings-fix-btn tooltip-btn" data-tooltip="Ganze Einträge, Vinyl-Designs oder Cover nacheinander bearbeiten">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 5h16v14H4zM8 9h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>Besessene Alben durchgehen</span>
+              <span>Vinyls durchgehen</span>
             </button>
           </div>
           <div class="settings-price-refresh-status" id="discogsInfoRefreshStatus" role="status" aria-live="polite" hidden>
@@ -9295,6 +9299,15 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
   </div>
 </div>
 
+<dialog id="collectionReviewMode" aria-labelledby="collectionReviewModeTitle">
+  <h2 id="collectionReviewModeTitle">Vinyls durchgehen</h2>
+  <form method="dialog" class="form-actions">
+    <button value="full">Gesamter Eintrag</button>
+    <button value="vinyl">Vinyl-Design</button>
+    <button value="cover">Coverfoto</button>
+    <button value="">Abbrechen</button>
+  </form>
+</dialog>
 <div class="modal-overlay album-editor-overlay" id="albumEditorOverlay" aria-modal="true" role="dialog" aria-labelledby="albumEditorTitle">
   <div class="modal-box album-editor-box">
     <div class="album-editor-heading">
@@ -9703,8 +9716,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
 <li><b>Eintrag fixen</b>: prüft zuerst lokal Tracklist, lateinische Buchstaben in Albumtitel und Interpret sowie den Preis. Zahlen und Satzzeichen allein gelten nicht als fehlende lateinische Schreibweise. Nur unvollständige Einträge werden in die Discogs-Warteschlange aufgenommen. Beim Start wählst du „Alle“ oder „Im Besitz“; lateinische Titelvarianten können ergänzt werden. Tracklist-Titel werden nicht als Übersetzungen geprüft.</li>
 <li><b>Infos aktualisieren</b> ergänzt fehlende Discogs-Daten, fügt fehlende Genres und Stile hinzu und aktualisiert automatische Preise und RPM. Die Ergebnisse werden am Ende gemeinsam gespeichert.</li>
 <li><b>Lagerorte</b>: Regale/Fächer verwalten.</li>
-<li><b>Vinyl-Farben durchgehen</b>: Alben ohne neues Vinyl-Design nacheinander gestalten.</li>
-<li><b>Besessene Alben durchgehen</b>: alle Alben im Besitz nacheinander im Editor öffnen (Eintragsnummer, vor/zurück).</li>
+<li><b>Vinyls durchgehen</b> öffnet ganze Einträge, Vinyl-Designs oder Cover. Bestätigte Änderungen werden nach zehn geänderten Einträgen oder beim Beenden gesammelt synchronisiert.</li>
 </ul>
 <h4>Weitere Einstellungen</h4>
 <ul>
@@ -12459,6 +12471,8 @@ function updateViewingInfo() {
   if (editCollectionTitleBtn) editCollectionTitleBtn.hidden = !viewingOwnCollection;
   const refreshDiscogsInfoBtn = document.getElementById('refreshDiscogsInfoBtn');
   if (refreshDiscogsInfoBtn) refreshDiscogsInfoBtn.hidden = !viewingOwnCollection;
+  const reviewButton = document.getElementById('reviewOwnedAlbumsBtn');
+  if (reviewButton) reviewButton.hidden = !viewingOwnCollection;
   const reviewLegacyVinylBtn = document.getElementById('reviewLegacyVinylBtn');
   if (reviewLegacyVinylBtn) reviewLegacyVinylBtn.style.display = viewingOwnCollection ? 'inline-flex' : 'none';
   const cloudSyncIndicator = document.getElementById('cloudSyncIndicator');
@@ -12566,9 +12580,11 @@ const vordle = Vordle.create({db,canParticipate:()=>document.getElementById('vor
 
 let authInitializationPhase = 'Anmeldung';
 let resetWeeklySpotifyAccountControls;
+let closeReviewOnAccountChange;
 async function handleAuthStateChange(user, epoch) {
   const active = () => epoch === cloudAccountEpoch && (auth.currentUser?.uid || null) === (user?.uid || null);
   cloudAccountReadyUid = null;
+  if ((user?.uid || null) !== currentUid) closeReviewOnAccountChange?.();
   document.getElementById('vinylBackupDialog')?.close();
   document.getElementById('rankingMode')?.close();
   if (shopCartDialog.open) shopCartDialog.close();
@@ -12775,16 +12791,49 @@ let ownedAlbumReviewIndex = -1;
 let ownedAlbumReviewActive = false;
 let ownedAlbumReviewTargetIndex = null;
 
+let ownedAlbumReviewMode = 'full';
+let reviewBatch = null;
+const REVIEW_BATCH_SIZE = 10;
+
+function beginReviewBatch() {
+  reviewBatch = {count:0, progressChanged:false};
+  beginCollectionCloudBulk();
+}
+
+function saveReviewBatch(finished = false) {
+  if (!reviewBatch || (!finished && reviewBatch.count < REVIEW_BATCH_SIZE)) return;
+  if (reviewBatch.count || reviewBatch.progressChanged) saveOwnCollectionData(true);
+  if (finished) reviewBatch = null;
+  else {
+    reviewBatch.count = 0;
+    reviewBatch.progressChanged = false;
+  }
+  endCollectionCloudBulk();
+  if (!finished) {
+    void saveCloudDataNow(true);
+    beginCollectionCloudBulk();
+  }
+}
+
+function recordReviewChange() {
+  if (!reviewBatch) return;
+  reviewBatch.count++;
+  saveCloudDataDebounced(true);
+}
+
 function saveEditReviewProgress(type, queue, index, mode = '') {
   if (!queue.length) return;
   const safeIndex = Math.max(0, Math.min(index, queue.length - 1));
-  editReviewProgress[type] = {
+  const progress = {
     itemIds: queue.map(item => String(typeof item === 'object' ? item.id : item)),
     index: safeIndex,
     itemId: String(typeof queue[safeIndex] === 'object' ? queue[safeIndex].id : queue[safeIndex]),
     mode
   };
-  saveCloudDataDebounced();
+  if (stableCloudJson(editReviewProgress[type]) === stableCloudJson(progress)) return;
+  editReviewProgress[type] = progress;
+  if (reviewBatch) reviewBatch.progressChanged = true;
+  else saveCloudDataDebounced();
 }
 
 function getResumableReviewQueue(type, candidates, mode = '') {
@@ -17408,11 +17457,7 @@ function setVinylMigrationControls(active) {
   document.getElementById('saveVinylEditorBtn').style.display = active && !labelEditorDraft ? 'none' : '';
   document.getElementById('vinylMigrationNextBtn').style.display = active && !labelEditorDraft ? 'inline-flex' : 'none';
   document.getElementById('vinylMigrationNavigation').style.display = active && !labelEditorDraft ? 'flex' : 'none';
-  document.getElementById('closeVinylEditorBtn').title = labelEditorDraft ? 'Zurück zu Vinyl gestalten' : active ? 'Speichern und schließen' : 'Schließen';
-}
-
-function getLegacyVinylEntries() {
-  return collection.filter(item => !Array.isArray(item.vinylDesign?.records) || item.vinylDesign.records.length === 0);
+  document.getElementById('closeVinylEditorBtn').title = labelEditorDraft ? 'Zurück zu Vinyl gestalten' : 'Schließen';
 }
 
 function openVinylMigrationItem() {
@@ -17426,7 +17471,7 @@ function openVinylMigrationItem() {
       const indexInput = document.getElementById('vinylMigrationIndexInput');
       indexInput.value = String(vinylMigrationIndex + 1);
       document.getElementById('vinylMigrationPrevBtn').disabled = vinylMigrationIndex === 0;
-      document.getElementById('vinylMigrationNextBtn').disabled = vinylMigrationIndex >= vinylMigrationQueue.length - 1;
+      document.getElementById('vinylMigrationNextBtn').textContent = vinylMigrationIndex === vinylMigrationQueue.length - 1 ? 'Speichern & beenden' : 'Speichern & weiter';
       saveEditReviewProgress('legacyVinyl', vinylMigrationQueue, vinylMigrationIndex);
       document.getElementById('vinylEditorAlbumTitle').textContent = [entry.artist, entry.title].filter(Boolean).join(' · ');
       openVinylEditor();
@@ -17443,24 +17488,26 @@ function startLegacyVinylReview() {
     showAlert('Wechsle zuerst zu deiner eigenen Sammlung, um Vinyl-Farben zu bearbeiten.');
     return;
   }
-  if (document.getElementById('formSection').style.display === 'block') {
+  if (document.getElementById('formSection').classList.contains('editor-open')) {
     showAlert('Speichere oder schließe zuerst das aktuell geöffnete Album.');
     return;
   }
-  const entries = getLegacyVinylEntries();
+  const entries = collection.filter(item => item.owned && !isCdItem(item));
   if (entries.length === 0) {
-    showAlert('Alle Alben haben bereits ein Vinyl-Design.');
+    showAlert('In deiner Sammlung sind keine Vinyls als „Im Besitz“ markiert.');
     return;
   }
   const resumable = getResumableReviewQueue('legacyVinyl', entries);
   vinylMigrationQueue = resumable.queue.map(item => String(item.id));
   vinylMigrationIndex = resumable.index;
   vinylMigrationActive = true;
+  beginReviewBatch();
   setVinylMigrationControls(true);
   openVinylMigrationItem();
 }
 
 function finishVinylMigration() {
+  saveReviewBatch(true);
   vinylMigrationActive = false;
   vinylMigrationQueue = [];
   vinylMigrationIndex = -1;
@@ -17468,6 +17515,7 @@ function finishVinylMigration() {
   currentTracks = [];
   setVinylMigrationControls(false);
   closeVinylEditor();
+  if (viewingOwnCollection) renderCollection();
 }
 
 function abortVinylMigration() {
@@ -17478,7 +17526,8 @@ function setOwnedAlbumReviewControls(active) {
   const cancelButton = document.getElementById('cancelBtn');
   const saveButton = document.getElementById('saveBtn');
   const skipButton = document.getElementById('reviewOwnedSkipBtn');
-  cancelButton.textContent = active ? 'Durchlauf beenden' : 'Abbrechen';
+  cancelButton.textContent = 'Abbrechen';
+  document.getElementById('formSection').classList.toggle('cover-review', active && ownedAlbumReviewMode === 'cover');
   saveButton.textContent = active ? 'Speichern & Weiter' : 'Speichern';
   skipButton.style.display = active ? 'inline-flex' : 'none';
   document.getElementById('reviewOwnedNavigation').style.display = active ? 'flex' : 'none';
@@ -17494,7 +17543,7 @@ function openOwnedAlbumReviewItem() {
       const indexInput = document.getElementById('reviewOwnedIndexInput');
       indexInput.value = String(ownedAlbumReviewIndex + 1);
       document.getElementById('reviewOwnedPrevBtn').disabled = ownedAlbumReviewIndex === 0;
-      saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, ownedAlbumReviewIndex);
+      saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, ownedAlbumReviewIndex, ownedAlbumReviewMode);
       document.getElementById('albumEditorTitle').textContent =
         `Album ${ownedAlbumReviewIndex + 1} von ${ownedAlbumReviewQueue.length} · ${entry.title || 'Ohne Titel'}`;
       openForm();
@@ -17507,7 +17556,7 @@ function openOwnedAlbumReviewItem() {
   return false;
 }
 
-function startOwnedAlbumReview() {
+function startOwnedAlbumReview(mode = 'full') {
   if (!viewingOwnCollection) {
     showAlert('Wechsle zuerst zu deiner eigenen Sammlung, um Alben zu bearbeiten.');
     return;
@@ -17521,16 +17570,21 @@ function startOwnedAlbumReview() {
     showAlert('In deiner Sammlung sind keine Alben als „Im Besitz“ markiert.');
     return;
   }
-  const resumable = getResumableReviewQueue('ownedAlbums', entries);
+  ownedAlbumReviewMode = mode;
+  const resumable = getResumableReviewQueue('ownedAlbums', entries, mode);
   ownedAlbumReviewQueue = resumable.queue.map(item => String(item.id));
   ownedAlbumReviewIndex = resumable.index;
   ownedAlbumReviewActive = true;
+  beginReviewBatch();
   setOwnedAlbumReviewControls(true);
   document.getElementById('settingsPanel').classList.remove('open');
   openOwnedAlbumReviewItem();
 }
 
 function finishOwnedAlbumReview(completed = false) {
+  closeCoverSearchOverlay();
+  closeCoverUrlDialog();
+  saveReviewBatch(true);
   const total = ownedAlbumReviewQueue.length;
   ownedAlbumReviewQueue = [];
   ownedAlbumReviewIndex = -1;
@@ -17542,13 +17596,14 @@ function finishOwnedAlbumReview(completed = false) {
   currentDraft = null;
   albumEditorSession = null;
   currentTracks = [];
+  if (viewingOwnCollection) renderCollection();
   if (completed) showAlert(`Durchlauf abgeschlossen. ${total} besessene Alben wurden geprüft.`);
 }
 
 function skipOwnedAlbumReviewItem() {
   if (!ownedAlbumReviewActive) return;
   ownedAlbumReviewIndex += 1;
-  saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, Math.min(ownedAlbumReviewIndex, ownedAlbumReviewQueue.length - 1));
+  saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, Math.min(ownedAlbumReviewIndex, ownedAlbumReviewQueue.length - 1), ownedAlbumReviewMode);
   openOwnedAlbumReviewItem();
 }
 
@@ -17619,7 +17674,7 @@ async function applyVinylEditorDesignToDraft() {
 function setVinylMigrationNavigationBusy(busy) {
   for (const id of ['vinylMigrationGoBtn','vinylMigrationIndexInput']) document.getElementById(id).disabled = busy;
   document.getElementById('vinylMigrationPrevBtn').disabled = busy || vinylMigrationIndex <= 0;
-  document.getElementById('vinylMigrationNextBtn').disabled = busy || vinylMigrationIndex >= vinylMigrationQueue.length - 1;
+  document.getElementById('vinylMigrationNextBtn').disabled = busy;
 }
 async function commitVinylMigrationItem(continueReview, targetIndex = null) {
   if (!vinylMigrationActive || !currentDraft || vinylMigrationSaving) return;
@@ -17638,12 +17693,25 @@ async function commitVinylMigrationItem(continueReview, targetIndex = null) {
     }
     if (!vinylMigrationActive || currentDraft !== draft || vinylMigrationQueue !== queue) return;
     const existingIndex = collection.findIndex(item => String(item.id) === String(draft.id));
-    if (existingIndex >= 0) collection[existingIndex] = draft;
-    saveCollection();
+    if (existingIndex >= 0) {
+      const existing = collection[existingIndex];
+      const updated = {...existing};
+      for (const key of ['vinylDesign', 'color', 'colors', 'colorSecondary', 'colorTertiary', 'labelColor',
+        'pattern', 'barPattern', 'barBgSize', 'barColor', 'barColorSolid', 'isAnimated']) {
+        if (draft[key] === undefined) delete updated[key];
+        else updated[key] = draft[key];
+      }
+      if (albumEditorChangedFields(existing, updated).length) {
+        collection[existingIndex] = updated;
+        recordReviewChange();
+      }
+    }
     vinylMigrationIndex = targetIndex == null ? vinylMigrationIndex + 1 : targetIndex;
     saveEditReviewProgress('legacyVinyl', vinylMigrationQueue, Math.min(vinylMigrationIndex, vinylMigrationQueue.length - 1));
-    if (continueReview) openVinylMigrationItem();
-    else finishVinylMigration();
+    if (continueReview && vinylMigrationIndex < vinylMigrationQueue.length) {
+      saveReviewBatch();
+      openVinylMigrationItem();
+    } else finishVinylMigration();
   } finally {
     vinylMigrationSaving = false;
     setVinylMigrationNavigationBusy(false);
@@ -28606,7 +28674,9 @@ document.getElementById('formCoverSearchBtn').addEventListener('click', async ()
     showAlert('Bitte zuerst Titel oder Interpret eingeben.');
     return;
   }
+  const draft = currentDraft;
   const candidates = await searchCoverCandidates(query);
+  if (currentDraft !== draft) return;
   await openCoverSearchOverlay(candidates, query);
 });
 
@@ -28648,7 +28718,9 @@ document.getElementById('coverSearchSubmitBtn')?.addEventListener('click', async
   if (!input) return;
   const query = (input.value || '').trim();
   if (!query) return;
+  const draft = currentDraft;
   const candidates = await searchCoverCandidates(query);
+  if (currentDraft !== draft) return;
   openCoverSearchOverlay(candidates, query);
 });
 
@@ -28684,7 +28756,27 @@ document.getElementById('cancelBtn').addEventListener('click', () => {
   restoreCollectionFilterAfterAdd();
 });
 document.getElementById('reviewOwnedSkipBtn').addEventListener('click', skipOwnedAlbumReviewItem);
-document.getElementById('reviewOwnedAlbumsBtn').addEventListener('click', startOwnedAlbumReview);
+const collectionReviewMode = document.getElementById('collectionReviewMode');
+closeReviewOnAccountChange = () => {
+  collectionReviewMode.close();
+  if (!reviewBatch) return;
+  reviewBatch = null;
+  endCollectionCloudBulk();
+  if (vinylMigrationActive) finishVinylMigration();
+  if (ownedAlbumReviewActive) finishOwnedAlbumReview();
+};
+document.getElementById('reviewOwnedAlbumsBtn').addEventListener('click', () => {
+  if (!viewingOwnCollection || reviewBatch || currentDraft) return;
+  collectionReviewMode.returnValue = '';
+  collectionReviewMode.showModal();
+});
+collectionReviewMode.addEventListener('close', () => {
+  const mode = collectionReviewMode.returnValue;
+  if (!mode || !viewingOwnCollection || reviewBatch || currentDraft) return;
+  closeSettingsPanel();
+  if (mode === 'vinyl') startLegacyVinylReview();
+  else startOwnedAlbumReview(mode);
+});
 document.getElementById('reviewOwnedPrevBtn').addEventListener('click', () => navigateOwnedAlbumReview(ownedAlbumReviewIndex - 1));
 document.getElementById('reviewOwnedGoBtn').addEventListener('click', async () => {
   const requestedIndex = Number(document.getElementById('reviewOwnedIndexInput').value);
@@ -28708,7 +28800,7 @@ albumEditorOverlay.addEventListener('click', event => {
 document.getElementById('openVinylEditorBtn').addEventListener('click', openVinylEditor);
 document.getElementById('closeVinylEditorBtn').addEventListener('click', () => {
   if (labelEditorDraft) { finishLabelEditor(false); return; }
-  if (vinylMigrationActive) commitVinylMigrationItem(false);
+  if (vinylMigrationActive) abortVinylMigration();
   else closeVinylEditor();
 });
 document.getElementById('cancelVinylEditorBtn').addEventListener('click', () => {
@@ -28740,7 +28832,7 @@ document.getElementById('vinylMigrationIndexInput').addEventListener('keydown', 
 document.getElementById('vinylEditorOverlay').addEventListener('click', event => {
   if (event.target.id !== 'vinylEditorOverlay') return;
   if (labelEditorDraft) { finishLabelEditor(false); return; }
-  if (vinylMigrationActive) commitVinylMigrationItem(false);
+  if (vinylMigrationActive) abortVinylMigration();
   else closeVinylEditor();
 });
 const discogsLabelChoices = new Map();
@@ -29524,13 +29616,16 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
   if (!currentDraft || !viewingOwnCollection) return;
   const session = albumEditorSession?.draft === currentDraft ? albumEditorSession : null;
   if (session && session.accountEpoch !== cloudAccountEpoch) return;
-  const draft = readAlbumEditorDraft();
-  if (draft.listeningUrl === null) {
+  const coverOnly = ownedAlbumReviewActive && ownedAlbumReviewMode === 'cover';
+  const draft = coverOnly
+    ? {...currentDraft, coverUrl:document.getElementById('fCoverUrl').value.trim()}
+    : readAlbumEditorDraft();
+  if (!coverOnly && draft.listeningUrl === null) {
     await showAlert('Bitte einen HTTPS-Link von Spotify oder Apple Music eingeben.');
     document.getElementById('fListeningUrl').focus();
     return;
   }
-  if (!draft.title) {
+  if (!coverOnly && !draft.title) {
     ownedAlbumReviewTargetIndex = null;
     await showAlert('Bitte einen Titel eingeben.');
     return;
@@ -29539,7 +29634,7 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
   const existingIndex = collection.findIndex(item => item.id === draft.id);
   const existing = collection[existingIndex];
   const initial = session?.initial || existing;
-  const changes = albumEditorChangedFields(initial, draft);
+  const changes = albumEditorChangedFields(initial, draft).filter(key => !coverOnly || key === 'coverUrl');
   if (!existing && session?.existing && changes.length) {
     await showAlert('Dieser Albumeintrag wurde inzwischen aus deiner Sammlung entfernt.');
     return;
@@ -29560,8 +29655,11 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
       }
       if (existing) collection[existingIndex] = updated;
       else collection.push(updated);
-      saveCollection();
-      void saveCloudDataNow();
+      if (ownedAlbumReviewActive) recordReviewChange();
+      else {
+        saveCollection();
+        void saveCloudDataNow();
+      }
     }
   }
   if (ownedAlbumReviewActive) {
@@ -29569,11 +29667,12 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
       ? ownedAlbumReviewIndex + 1
       : ownedAlbumReviewTargetIndex;
     ownedAlbumReviewTargetIndex = null;
-    saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, Math.min(ownedAlbumReviewIndex, ownedAlbumReviewQueue.length - 1));
+    saveEditReviewProgress('ownedAlbums', ownedAlbumReviewQueue, Math.min(ownedAlbumReviewIndex, ownedAlbumReviewQueue.length - 1), ownedAlbumReviewMode);
     if (ownedAlbumReviewIndex >= ownedAlbumReviewQueue.length) {
       finishOwnedAlbumReview(true);
       return;
     }
+    saveReviewBatch();
     openOwnedAlbumReviewItem();
     return;
   }
