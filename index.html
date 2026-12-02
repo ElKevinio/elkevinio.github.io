@@ -6590,9 +6590,9 @@ const startupAccentColor = (() => {
   .album-editor-form .album-cover-meta { gap: 4px 8px; }
   .album-editor-form .form-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; min-width: 0; }
   .album-editor-form .album-identity-fields { grid-column:1 / -1; }
-  .album-editor-form .select-row { flex-wrap: nowrap; margin-bottom: 6px; gap: 8px; }
+  .album-editor-form .select-row { flex-wrap: wrap; margin-bottom: 6px; gap: 8px; }
   .album-editor-form .select-row select { min-width: 0; }
-  .album-editor-form .editor-select-field { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .album-editor-form .editor-select-field { display: flex; align-items: center; gap: 8px; flex: 1 1 155px; min-width: 0; }
   .album-editor-form .editor-select-field > span { flex: 0 0 auto; }
   .album-editor-form #fNotes { min-height: 36px; height: 36px; margin: 0 0 6px; }
   .album-editor-form .genre-chip-input, .album-editor-form .name-chip-field { min-height: 34px; height: 34px; padding: 2px 8px; flex-wrap: nowrap; overflow: hidden; }
@@ -8968,14 +8968,28 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
           <option value="45">45 RPM</option>
           <option value="78">78 RPM</option>
         </select></label>
-        <label class="editor-select-field"><span>Zustand</span><select id="fCondition">
-          <option value="Neu">Neu</option>
-          <option value="Wie neu">Wie neu</option>
-          <option value="Sehr gut">Sehr gut</option>
-          <option value="Gut">Gut</option>
-          <option value="Gebraucht">Gebraucht</option>
-          <option value="Akzeptabel">Akzeptabel</option>
-          <option value="Schlecht">Schlecht</option>
+        <label class="editor-select-field"><span>Medium</span><select id="fCondition">
+          <option value="Neu">Mint (M)</option>
+          <option value="Wie neu">Near Mint (NM)</option>
+          <option value="Sehr gut">Very Good Plus (VG+)</option>
+          <option value="Gut">Very Good (VG)</option>
+          <option value="Gebraucht">Good Plus (G+)</option>
+          <option value="Akzeptabel">Good (G)</option>
+          <option value="Fair">Fair (F)</option>
+          <option value="Schlecht">Poor (P)</option>
+        </select></label>
+        <label class="editor-select-field"><span>Sleeve</span><select id="fSleeveCondition">
+          <option value="">Nicht bewertet</option>
+          <option value="Neu">Mint (M)</option>
+          <option value="Wie neu">Near Mint (NM)</option>
+          <option value="Sehr gut">Very Good Plus (VG+)</option>
+          <option value="Gut">Very Good (VG)</option>
+          <option value="Gebraucht">Good Plus (G+)</option>
+          <option value="Akzeptabel">Good (G)</option>
+          <option value="Fair">Fair (F)</option>
+          <option value="Schlecht">Poor (P)</option>
+          <option value="generic">Neutralhülle (Generic)</option>
+          <option value="no-sleeve">Ohne Hülle (No Cover)</option>
         </select></label>
       </div>
 
@@ -9066,6 +9080,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
             <option value="rating">Bewertung</option>
             <option value="color">Farbe</option>
             <option value="releaseType">Format</option>
+            <option value="rpm">RPM</option>
           </select>
           <div class="sort-direction-group">
             <button type="button" id="sortDirBtn" class="sort-dir-btn" title="Sortierrichtung umkehren" aria-label="Sortierrichtung umkehren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
@@ -9573,7 +9588,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
 <h4>Jahr, Typ, Zustand, Notizen</h4>
 <ul>
 <li><b>Typ</b>: Album (12"), 10 Inch, Single (7"), Maxi Single, EP oder CD. CDs werden im Waschmodus ausgelassen.</li>
-<li><b>Zustand</b>: Neu bis Schlecht. Schlechte Zustände zeigen Effekte auf der Platte (abschaltbar in den Einstellungen).</li>
+<li><b>Medium und Sleeve</b> werden getrennt nach Discogs-Stufen bewertet. Der Zustand des Mediums bestimmt die Platteneffekte.</li>
 <li><b>Notizen</b>: frei, durchsuchbar mit <code>notes:</code>.</li>
 </ul>
 <h4>Lagerung &amp; Pflege</h4>
@@ -9960,13 +9975,14 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
         <p class="wash-mode-progress" id="washModeProgress"></p>
         <label class="wash-condition-control" for="washConditionSelect">Zustand der Vinyl
           <select id="washConditionSelect">
-            <option value="Neu">Neu</option>
-            <option value="Wie neu">Wie neu</option>
-            <option value="Sehr gut">Sehr gut</option>
-            <option value="Gut">Gut</option>
-            <option value="Gebraucht">Gebraucht</option>
-            <option value="Akzeptabel">Akzeptabel</option>
-            <option value="Schlecht">Schlecht</option>
+            <option value="Neu">Mint (M)</option>
+            <option value="Wie neu">Near Mint (NM)</option>
+            <option value="Sehr gut">Very Good Plus (VG+)</option>
+            <option value="Gut">Very Good (VG)</option>
+            <option value="Gebraucht">Good Plus (G+)</option>
+            <option value="Akzeptabel">Good (G)</option>
+            <option value="Fair">Fair (F)</option>
+            <option value="Schlecht">Poor (P)</option>
           </select>
         </label>
         <p class="wash-mode-message" id="washModeSessionMessage" aria-live="polite"></p>
@@ -10020,7 +10036,8 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
               <div><dt>Jahr</dt><dd id="storageResultYear"></dd></div>
               <div class="storage-result-genre"><dt>Genre</dt><dd id="storageResultGenre"></dd></div>
               <div><dt>Format</dt><dd id="storageResultFormat"></dd></div>
-              <div><dt>Zustand</dt><dd id="storageResultCondition"></dd></div>
+              <div><dt>Zustand Medium</dt><dd id="storageResultCondition"></dd></div>
+              <div id="storageResultSleeve" hidden><dt>Zustand Sleeve</dt><dd></dd></div>
             </dl>
             <details class="storage-result-tracks" id="storageResultTracksDetails" open>
               <summary class="storage-result-track-heading">Tracklist</summary>
@@ -14191,6 +14208,7 @@ function getWashScratchSettings(condition) {
     Gut: [0.35, 0.3],
     Gebraucht: [0.68, 0.58],
     Akzeptabel: [0.9, 0.9],
+    Fair: [0.85, 0.9],
     Schlecht: [1, 1.3]
   };
   return settings[normalizeConditionName(condition)] || settings['Sehr gut'];
@@ -17699,22 +17717,35 @@ function getHoverFilter(item) {
   return `drop-shadow(0 0 16px ${theme.accent}) saturate(1.08)`;
 }
 
+const conditionGrades = [
+  ['Neu', 'Mint (M)', 'M'],
+  ['Wie neu', 'Near Mint (NM)', 'NM'],
+  ['Sehr gut', 'Very Good Plus (VG+)', 'VG+'],
+  ['Gut', 'Very Good (VG)', 'VG'],
+  ['Gebraucht', 'Good Plus (G+)', 'G+'],
+  ['Akzeptabel', 'Good (G)', 'G'],
+  ['Fair', 'Fair (F)', 'F'],
+  ['Schlecht', 'Poor (P)', 'P'],
+];
+const sleeveConditionLabels = {generic:'Neutralhülle (Generic)', 'no-sleeve':'Ohne Hülle (No Cover)'};
+
+function findConditionGrade(condition) {
+  const value = String(condition || '').trim().toLowerCase();
+  const alias = value === 'aktzeptabel' ? 'akzeptabel' : value === 'fehlerhaft' ? 'schlecht' : value;
+  return conditionGrades.find(([stored, label, code]) => [stored, label, code, label.split(' (')[0]]
+    .some(name => name.toLowerCase() === alias));
+}
+
 function normalizeConditionName(condition) {
-  const value = String(condition || '').trim();
-  const aliases = {
-    'Wie Neu': 'Wie neu',
-    'Wie neu': 'Wie neu',
-    'Sehr Gut': 'Sehr gut',
-    'Sehr gut': 'Sehr gut',
-    'Aktzeptabel': 'Akzeptabel',
-    'Akzeptabel': 'Akzeptabel',
-    'Schlecht': 'Schlecht',
-    'Fehlerhaft': 'Schlecht',
-    'Neu': 'Neu',
-    'Gut': 'Gut',
-    'Gebraucht': 'Gebraucht'
-  };
-  return aliases[value] || value || 'Sehr gut';
+  return findConditionGrade(condition)?.[0] || 'Sehr gut';
+}
+
+function getConditionLabel(condition) {
+  return findConditionGrade(condition)?.[1] || String(condition || '');
+}
+
+function normalizeSleeveCondition(condition) {
+  return Object.hasOwn(sleeveConditionLabels, condition) ? condition : findConditionGrade(condition)?.[0] || '';
 }
 
 function getConditionOverlay(condition) {
@@ -17732,6 +17763,7 @@ function getConditionOverlay(condition) {
       return `linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 40%, rgba(0,0,0,0.04) 100%)`;
     case 'Akzeptabel':
       return 'linear-gradient(135deg, rgba(0,0,0,0.10) 0%, transparent 35%, rgba(0,0,0,0.18) 100%)';
+    case 'Fair':
     case 'Schlecht':
       return 'linear-gradient(135deg, rgba(0,0,0,0.18) 0%, transparent 30%, rgba(255,0,0,0.10) 100%)';
     default:
@@ -18000,7 +18032,8 @@ function getManualVinylSpeedLabel(value) {
 }
 
 function getVinylSpeedLabel(item) {
-  const manual = getReleaseType(item) === 'CD' ? '' : getManualVinylSpeedLabel(item?.vinylRpm);
+  if (getReleaseType(item) === 'CD') return '';
+  const manual = getManualVinylSpeedLabel(item?.vinylRpm);
   return manual || getDiscogsVinylSpeed(item);
 }
 
@@ -20483,6 +20516,7 @@ function openForm() {
   document.getElementById('fVinylRpm').value = getManualVinylSpeedLabel(currentDraft.vinylRpm)
     ? String(currentDraft.vinylRpm) : '';
   document.getElementById('fCondition').value = normalizeConditionName(currentDraft.condition);
+  document.getElementById('fSleeveCondition').value = normalizeSleeveCondition(currentDraft.sleeveCondition);
   document.getElementById('fNotes').value = currentDraft.notes;
   document.getElementById('fOwned').checked = !!currentDraft.owned;
   refreshStorageFields();
@@ -29457,6 +29491,9 @@ function readAlbumEditorDraft() {
   if (draft.releaseType !== 'CD' && getManualVinylSpeedLabel(vinylRpm)) draft.vinylRpm = Number(vinylRpm);
   else delete draft.vinylRpm;
   draft.condition = document.getElementById('fCondition').value;
+  const sleeveCondition = normalizeSleeveCondition(document.getElementById('fSleeveCondition').value);
+  if (sleeveCondition) draft.sleeveCondition = sleeveCondition;
+  else delete draft.sleeveCondition;
   draft.notes = document.getElementById('fNotes').value.trim();
   draft.owned = document.getElementById('fOwned').checked;
   if (draft.owned) {
@@ -29642,8 +29679,7 @@ function getColorSortInfo(item) {
 
 function getConditionOrder(condition) {
   const normalized = normalizeConditionName(condition);
-  const order = { 'Neu': 0, 'Wie neu': 1, 'Sehr gut': 2, 'Gut': 3, 'Gebraucht': 4, 'Akzeptabel': 5, 'Schlecht': 6 };
-  return order[normalized] !== undefined ? order[normalized] : 99;
+  return conditionGrades.findIndex(([stored]) => stored === normalized);
 }
 
 function toggleSelectMode() {
@@ -29851,7 +29887,7 @@ function setSortDirection(direction) {
 function updateSortButtons() {
   const dirBtn = document.getElementById('sortDirBtn');
   if (!dirBtn) return;
-  const useDirectionalSorting = ['newest', 'title', 'artist', 'year', 'genre', 'releaseType', 'price', 'rating', 'status', 'condition', 'color', 'location', 'lastWashed'].includes(activeSort);
+  const useDirectionalSorting = ['newest', 'title', 'artist', 'year', 'genre', 'releaseType', 'rpm', 'price', 'rating', 'status', 'condition', 'color', 'location', 'lastWashed'].includes(activeSort);
   dirBtn.innerHTML = activeSortDirection === 'asc' ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg>`;
   dirBtn.title = activeSort === 'newest'
     ? (activeSortDirection === 'asc' ? 'Älteste zuerst (klicken für neueste zuerst)' : 'Neueste zuerst (klicken für älteste zuerst)')
@@ -30425,7 +30461,11 @@ function renderStorageRandomResult(item) {
   document.getElementById('storageResultYear').textContent = item.year || '–';
   document.getElementById('storageResultGenre').textContent = item.genre || '–';
   document.getElementById('storageResultFormat').textContent = [getReleaseType(item), getVinylSpeedLabel(item)].filter(Boolean).join(' · ');
-  document.getElementById('storageResultCondition').textContent = item.condition || '–';
+  document.getElementById('storageResultCondition').textContent = getConditionLabel(item.condition) || '–';
+  const sleeve = document.getElementById('storageResultSleeve');
+  const sleeveGrade = normalizeSleeveCondition(item.sleeveCondition);
+  sleeve.hidden = !sleeveGrade;
+  sleeve.querySelector('dd').textContent = sleeveConditionLabels[sleeveGrade] || getConditionLabel(sleeveGrade);
   const tracklist = Array.isArray(item.tracklist) ? item.tracklist : [];
   document.getElementById('storageResultTracklist').innerHTML = tracklist.length
     ? tracklist.map((track, index) => {
@@ -32155,13 +32195,13 @@ window.addEventListener('online',()=>{void checkImageLinks(true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleImageLinkCheck();});
 setInterval(()=>{if(!document.hidden)scheduleImageLinkCheck();},IMAGE_LINK_RECHECK_MS);
 
-function attachCollectionVinylHover(card, disc) {
+function attachCollectionVinylHover(card, disc, recordCount, renderRecord) {
   const openClass = 'is-vinyl-preview-open';
-  let slide;
-  const move = (event, reveal) => {
-    if (event.pointerType !== 'mouse') return;
+  let slide, cycleTimer, recordIndex = 0;
+  let hovered = false;
+
+  function move(reveal, onFinish) {
     const isOpen = card.classList.contains(openClass);
-    if (!reveal && !isOpen) return;
     const from = isOpen ? getComputedStyle(disc).translate : '0 50%';
     slide?.cancel();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -32178,10 +32218,42 @@ function attachCollectionVinylHover(card, disc) {
       if (!reveal) card.classList.remove(openClass);
       motion.cancel();
       slide = null;
+      onFinish?.();
     };
-  };
-  card.addEventListener('pointerenter', event => move(event, true));
-  card.addEventListener('pointerleave', event => move(event, false));
+  }
+
+  function revealRecord() {
+    move(true, () => {
+      if (recordCount < 2 || !hovered || !card.isConnected) return;
+      cycleTimer = setTimeout(() => {
+        if (!hovered || !card.isConnected) return;
+        move(false, () => {
+          if (!hovered || !card.isConnected) return;
+          recordIndex = (recordIndex + 1) % recordCount;
+          renderRecord(disc, recordIndex);
+          revealRecord();
+        });
+      }, 1400);
+    });
+  }
+
+  card.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse') return;
+    hovered = true;
+    revealRecord();
+  });
+  card.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'mouse') return;
+    hovered = false;
+    clearTimeout(cycleTimer);
+    const reset = () => {
+      if (recordIndex === 0) return;
+      recordIndex = 0;
+      renderRecord(disc, 0);
+    };
+    if (card.classList.contains(openClass)) move(false, reset);
+    else reset();
+  });
 }
 
 function renderCollection() {
@@ -32358,6 +32430,12 @@ function renderCollection() {
         if (artistDiff !== 0) return directionMultiplier * artistDiff;
         return directionMultiplier * (a.title || '').localeCompare(b.title || '', 'de');
       }
+      case 'rpm': {
+        const first = Number.parseInt(getVinylSpeedLabel(a), 10);
+        const second = Number.parseInt(getVinylSpeedLabel(b), 10);
+        if (!first || !second) return Number(Boolean(second)) - Number(Boolean(first));
+        return directionMultiplier * (first - second);
+      }
       case 'releaseType': {
         const typeOrder = { 'Album': 1, 'EP': 2, 'Single': 3, 'Maxi Single': 4 };
         const tA = typeOrder[getReleaseType(a)] || 99;
@@ -32481,13 +32559,14 @@ function renderCollection() {
       card.style.setProperty('--hover-filter', getHoverFilter(item));
       card.style.setProperty('--frame-color', getFrameColor(item));
       const badge = getReleaseBadge(item);
+      const rpmLabel = activeSort === 'rpm' ? getVinylSpeedLabel(item) : '';
       const rating = getAlbumRating(item);
       const isGenreSort = activeSort === 'genre';
       const showCollectionExtra = ['location', 'lastWashed', 'genre', 'condition', 'releaseType'].includes(activeSort);
       const genreLabel = item.genre ? escapeHtml(item.genre) : '';
       const barStyle = getBarPatternStyle(item);
       const vinylDesignPreview = normalizeVinylDesign(item);
-      const vinylRecordPreview = getVinylRecordForItem(item);
+      const vinylRecordPreview = vinylDesignPreview.records[0];
       const showCollectionVinylEffects = viewingOwnCollection && item.owned
         && document.getElementById('vinylEffectsCheckbox')?.checked !== false;
       const collectionVinylEffectsMarkup = showCollectionVinylEffects
@@ -32536,7 +32615,7 @@ ${actionButtons}
             </div>
             <div style="flex-shrink:0; display:flex; align-items:center; gap:8px;">
               ${rating === null ? '' : `<span class="collection-rating" title="Albumwertung">★ ${albumRatingFormat.format(rating)}</span>`}
-              <span class="release-badge ${badge.className}">${escapeHtml([badge.label, getVinylSpeedLabel(item)].filter(Boolean).join(' · '))}</span>
+              <span class="release-badge ${badge.className}"${rpmLabel ? ` title="${escapeHtml(rpmLabel)}"` : ''}>${escapeHtml(rpmLabel ? rpmLabel.split(' RPM')[0] : badge.label)}</span>
             </div>
           </div>
           ${selectModeActive ? '' : `<button type="button" class="album-listen-card-btn" title="Album anhören" aria-label="Album ${escapeHtml(item.title)} anhören"><span aria-hidden="true">▶︎</span><span>Anhören</span></button>`}
@@ -32583,7 +32662,15 @@ ${actionButtons}
         }
       }
       if (!isCdItem(item)) {
-        attachCollectionVinylHover(card, card.querySelector('.vinyl-card-preview'));
+        attachCollectionVinylHover(card, card.querySelector('.vinyl-card-preview'),
+          vinylDesignPreview.records.length, (disc, index) => {
+            const record = vinylDesignPreview.records[index];
+            disc.classList.toggle('is-clear', record.transparency > 0);
+            disc.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
+            disc.style.setProperty('--vinyl-label', getVinylLabelBackground(record));
+            disc.style.setProperty('--vinyl-art', getVinylSvgData(record));
+            disc.innerHTML = `${getDiscArtworkMarkup(item, vinylDesignPreview.discStyle, vinylDesignPreview)}${getVinylLiquidMarkup(record, vinylDesignPreview.discStyle)}${collectionVinylEffectsMarkup}`;
+          });
       }
       card.querySelector('.album-listen-card-btn')?.addEventListener('click', event => {
         event.preventDefault();
@@ -32701,7 +32788,7 @@ ${actionButtons}
           } else if (col.key === 'common') {
             td.innerHTML = commonLabel || '';
           } else if (col.key === 'type') {
-            td.innerHTML = `<span class="state-pill">${escapeHtml([badge.label, getVinylSpeedLabel(item)].filter(Boolean).join(' · '))}</span>`;
+            td.innerHTML = `<span class="state-pill">${escapeHtml([badge.label, activeSort === 'rpm' ? getVinylSpeedLabel(item) : ''].filter(Boolean).join(' · '))}</span>`;
           } else if (col.key === 'year') {
             td.textContent = item.year || '';
           } else if (col.key === 'genre') {
@@ -33201,7 +33288,7 @@ function matchesCollectionField(item, fields, field, term) {
   if (field === 'status') {
     return (item.owned ? ['besitz','im besitz','besitze ich','owned'] : ['wunschliste','wishlist']).includes(term);
   }
-  if (field === 'condition') return normalizeConditionName(item.condition || 'Sehr gut').toLowerCase() === term;
+  if (field === 'condition') return findConditionGrade(term)?.[0] === normalizeConditionName(item.condition);
   if (field === 'color') {
     const base = normalizeColor(getVinylRecordForItem(item).baseColor);
     if (base === normalizeColor(term) && base) return true;
@@ -33527,13 +33614,14 @@ window.addEventListener('unhandledrejection', (ev) => {
     <label style="display:block; font-size:12px; color:var(--text-secondary); margin-bottom:6px; text-transform:uppercase;">Zustand</label>
     <select id="bulkCondition" style="width:100%; padding:8px; border:0.5px solid var(--border); border-radius:6px; background:var(--surface-1); color:var(--text-primary);">
       <option value="default">Nicht ändern</option>
-      <option value="Neu">Neu</option>
-      <option value="Wie neu">Wie neu</option>
-      <option value="Sehr gut">Sehr gut</option>
-      <option value="Gut">Gut</option>
-      <option value="Gebraucht">Gebraucht</option>
-      <option value="Akzeptabel">Akzeptabel</option>
-      <option value="Schlecht">Schlecht</option>
+      <option value="Neu">Mint (M)</option>
+      <option value="Wie neu">Near Mint (NM)</option>
+      <option value="Sehr gut">Very Good Plus (VG+)</option>
+      <option value="Gut">Very Good (VG)</option>
+      <option value="Gebraucht">Good Plus (G+)</option>
+      <option value="Akzeptabel">Good (G)</option>
+      <option value="Fair">Fair (F)</option>
+      <option value="Schlecht">Poor (P)</option>
     </select>
   </div>
 
