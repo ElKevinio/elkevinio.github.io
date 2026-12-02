@@ -9894,7 +9894,7 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
           <p class="settings-panel-hint">Ziehe das Foto in der Vorschau, um es auszurichten.</p>
           <div class="label-zoom-controls">
             <button type="button" data-photo-zoom="-1" aria-label="Foto verkleinern">−</button>
-            <label>Zoom %<input type="number" data-photo-field="logoWidth" step="0.01" inputmode="decimal"></label>
+            <label>Zoom %<input type="number" data-photo-field="logoWidth" step="0.1" inputmode="decimal"></label>
             <button type="button" data-photo-zoom="1" aria-label="Foto vergrößern">+</button>
           </div>
           <div class="label-photo-fields">
@@ -16341,7 +16341,7 @@ function getLabelArtworkY(layer) {
 
 function zoomLabelArtwork(layer, direction) {
   const width = getLabelArtworkWidth(layer);
-  const next = Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Math.round(width * 1.15 ** direction * 100) / 100));
+  const next = Math.max(LABEL_WIDTH_MIN, Math.min(LABEL_WIDTH_MAX, Math.round((width + direction) * 100) / 100));
   const halfHeightRatio = layer.logoSource === 'reference' ? 0.5 : 0.23;
   layer.logoY = clampLabelOffset(Math.round((getLabelArtworkY(layer) + (width - next) * halfHeightRatio) * 100) / 100);
   layer.logoWidth = next;
@@ -16887,7 +16887,7 @@ function renderVinylLayerDetailControls(layer) {
       <label>Platzierung<select data-layer-field="logoPosition"><option value="top" ${layer.logoPosition !== 'bottom' ? 'selected' : ''}>Oben</option><option value="bottom" ${layer.logoPosition === 'bottom' ? 'selected' : ''}>Unten</option></select></label>
       <div class="label-zoom-controls">
         <button type="button" data-label-zoom="-1" aria-label="Label verkleinern">−</button>
-        <label>Zoom %<input type="number" data-layer-field="logoWidth" min="${LABEL_WIDTH_MIN}" max="${LABEL_WIDTH_MAX}" step="0.01" value="${getLabelArtworkWidth(layer)}"></label>
+        <label>Zoom %<input type="number" data-layer-field="logoWidth" min="${LABEL_WIDTH_MIN}" max="${LABEL_WIDTH_MAX}" step="0.1" value="${getLabelArtworkWidth(layer)}"></label>
         <button type="button" data-label-zoom="1" aria-label="Label vergrößern">+</button>
       </div>
       <label>Horizontal %<input type="number" data-layer-field="logoX" min="${-LABEL_OFFSET_MAX}" max="${LABEL_OFFSET_MAX}" step="0.01" value="${layer.logoX ?? 0}"></label>
@@ -17024,7 +17024,7 @@ function renderVinylEditor() {
     </div>
   `).join('') || '<p class="settings-panel-hint">Noch keine Effekt-Ebenen. Die Platte bleibt einfarbig.</p>';
   if (labelEditorDraft) {
-    layerList.querySelectorAll('.vinyl-layer-detail-row input[type="number"]').forEach(input => {
+    layerList.querySelectorAll('.vinyl-layer-detail-row input[type="number"]:not([data-layer-field="logoWidth"])').forEach(input => {
       input.type = 'range';
       input.step ||= '1';
       const output = document.createElement('output');
