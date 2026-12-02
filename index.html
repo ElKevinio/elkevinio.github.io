@@ -8764,6 +8764,10 @@ body:has(.modal-overlay.open:not(#shopModeOverlay), #authOverlay:not(.hidden)) #
           </div>
           <hr class="settings-divider">
 
+          <label class="settings-toggle-row">
+            <span class="toggle-switch"><input type="checkbox" id="collectionDataSaver"><span class="toggle-slider"></span></span>
+            <span class="toggle-title">Datensparmodus · Sammlung ohne Fotos</span>
+          </label>
           <div class="settings-toggle-row">
             <label class="toggle-switch">
               <input type="checkbox" id="vinylEffectsCheckbox" checked>
@@ -16613,15 +16617,15 @@ function safeDiscogsLogoUrl(value) {
     return url.protocol === 'https:' && /(^|\.)discogs\.com$/.test(url.hostname) && !url.username && !url.password ? url.href : '';
   } catch { return ''; }
 }
-function getLabelLayerMarkup(record, enlarged = false) {
+function getLabelLayerMarkup(record, enlarged = false, lazy = false) {
   const layers = enlarged ? record.layers : record?.labelLayers;
   if (!layers?.some(layer => layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl))) return '';
   const backgroundPhoto=layers.find(layer=>layer.type==='Label' && layer.logoAutoBackground && !layer.logoHasSampledBackground && safeDiscogsLogoUrl(layer.logoUrl));
-  const background=backgroundPhoto ? `<img class="discogs-label-photo-fill" src="${escapeHtml(safeDiscogsLogoUrl(backgroundPhoto.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false">` : '';
+  const background=backgroundPhoto ? `<img class="discogs-label-photo-fill" src="${escapeHtml(safeDiscogsLogoUrl(backgroundPhoto.logoUrl))}" alt="" ${lazy ? 'loading="lazy" decoding="async" ' : ''}referrerpolicy="no-referrer" draggable="false">` : '';
   const content = [...layers].reverse().map((layer, index) => {
     if (layer.type === 'Label' && safeDiscogsLogoUrl(layer.logoUrl)) {
       const width = getLabelArtworkWidth(layer);
-      return `<img class="discogs-label-logo"${enlarged ? ` data-label-preview-index="${layers.length - index - 1}"` : ''} src="${escapeHtml(safeDiscogsLogoUrl(layer.logoUrl))}" alt="" referrerpolicy="no-referrer" draggable="false" style="mix-blend-mode:${layer.logoBackground === 'light' ? 'multiply' : layer.logoBackground === 'dark' ? 'screen' : 'normal'};width:${width}%;height:${layer.logoSource === 'reference' ? width : width * 23 / 50}%;left:${50+(Number(layer.logoX)||0)-width/2}%;top:${layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)}%;transform:rotate(${Number(layer.logoRotation)||0}deg);">`;
+      return `<img class="discogs-label-logo"${enlarged ? ` data-label-preview-index="${layers.length - index - 1}"` : ''} src="${escapeHtml(safeDiscogsLogoUrl(layer.logoUrl))}" alt="" ${lazy ? 'loading="lazy" decoding="async" ' : ''}referrerpolicy="no-referrer" draggable="false" style="mix-blend-mode:${layer.logoBackground === 'light' ? 'multiply' : layer.logoBackground === 'dark' ? 'screen' : 'normal'};width:${width}%;height:${layer.logoSource === 'reference' ? width : width * 23 / 50}%;left:${50+(Number(layer.logoX)||0)-width/2}%;top:${layer.logoY ?? (layer.logoPosition === 'bottom' ? 61 : 16)}%;transform:rotate(${Number(layer.logoRotation)||0}deg);">`;
     }
     return `<span class="discogs-label-effect" style="background-image:${getVinylSvgData({layers:[layer],labelArtwork:true})}"></span>`;
   }).join('');
@@ -16718,9 +16722,9 @@ function getVinylLabelBackground(record) {
   return `${record.labelColor} ${getVinylSvgData({layers:record.labelLayers || [], labelArtwork:true})} center / cover`;
 }
 
-function getVinylLiquidMarkup(record, discStyle = 'vinyl') {
+function getVinylLiquidMarkup(record, discStyle = 'vinyl', {photos = true, lazy = false} = {}) {
   if (discStyle === 'picture-disc') return '';
-  return getLabelLayerMarkup(record) + (record?.layers || []).filter(layer => layer.type === 'Liquid').map(layer => {
+  return (photos ? getLabelLayerMarkup(record, false, lazy) : '') + (record?.layers || []).filter(layer => layer.type === 'Liquid').map(layer => {
     const amount = Math.max(0, Math.min(100, Number(layer.amount ?? 50) || 0));
     if (amount === 0) return '';
     const boundary = 400 - amount * 4;
@@ -16756,12 +16760,12 @@ function getDiscMediaClasses(item) {
   return `${isCdItem(item) ? 'is-cd ' : ''}${design.discStyle === 'picture-disc' ? 'is-picture-disc' : ''}`.trim();
 }
 
-function getDiscArtworkMarkup(item, discStyle = normalizeVinylDesign(item).discStyle, design = normalizeVinylDesign(item)) {
+function getDiscArtworkMarkup(item, discStyle = normalizeVinylDesign(item).discStyle, design = normalizeVinylDesign(item), lazy = false) {
   if (discStyle !== 'picture-disc') return '';
   const image = design.cdImagePreviewDataUrl || design.cdImageDataUrl || design.cdImageUrl || item.coverUrl || '';
   if (!image) return '';
   const transform = normalizePictureTransform(design.pictureTransform);
-  return `<img class="cd-picture-art" src="${escapeHtml(image)}" alt="" aria-hidden="true" style="--picture-x:${transform.x}%;--picture-y:${transform.y}%;--picture-zoom:${transform.zoom};--picture-rotation:${transform.rotation}deg">`;
+  return `<img class="cd-picture-art" ${lazy ? 'loading="lazy" decoding="async" ' : ''}src="${escapeHtml(image)}" alt="" aria-hidden="true" style="--picture-x:${transform.x}%;--picture-y:${transform.y}%;--picture-zoom:${transform.zoom};--picture-rotation:${transform.rotation}deg">`;
 }
 
 async function cropPictureForDisc(imageSource, transform, colorMarker = null) {
@@ -17471,6 +17475,7 @@ function closeVinylEditor() {
   activeReferenceColorDialog?.close();
   releasePictureDialog?.close();
   labelImageDialog?.close();
+  document.getElementById('vinylEditorDisc').replaceChildren();
   pictureColorMarker = null;
   pictureColorMarkerMode = false;
   const markerButton = document.getElementById('setPictureColorMarkerBtn');
@@ -28877,9 +28882,9 @@ function discogsLabelReleaseId() {
   const input = parseDiscogsInput(value);
   return input?.type === 'release' ? String(input.id) : '';
 }
-async function fetchDiscogsLogoJson(path) {
+async function fetchDiscogsLogoJson(path, options) {
   const token = getDiscogsToken();
-  const response = await fetchDiscogsApi(`https://api.discogs.com/${path}${token ? '?token=' + encodeURIComponent(token) : ''}`);
+  const response = await fetchDiscogsApi(`https://api.discogs.com/${path}${token ? '?token=' + encodeURIComponent(token) : ''}`, options);
   if (!response.ok) throw new Error(`Discogs-Fehler ${response.status}. Bitte Verbindung und Discogs-Token prüfen.`);
   return response.json();
 }
@@ -29169,7 +29174,7 @@ function selectDiscogsReleasePicture(url) {
   pictureColorMarker = null; pictureColorMarkerMode = false;
   renderVinylEditor();
 }
-async function openDiscogsReleasePictures(purpose = 'picture', layer = null) {
+async function openDiscogsReleasePictures(purpose = 'picture', layer = null, refresh = false) {
   releasePicturePurpose = ['reference','label','label-main'].includes(purpose) ? purpose : 'picture';
   releasePictureLabelLayer = releasePicturePurpose === 'label' ? layer : null;
   releasePictureLabelRecord = releasePicturePurpose === 'label-main' ? editorRecord() : null;
@@ -29180,11 +29185,17 @@ async function openDiscogsReleasePictures(purpose = 'picture', layer = null) {
     releasePictureDialog.setAttribute('aria-labelledby','releasePictureTitle');
     releasePictureDialog.innerHTML = `<div class="vinyl-editor-toolbar"><h2 id="releasePictureTitle">Discogs-Release-Fotos</h2><button type="button" data-close-release-pictures aria-label="Fotoauswahl schließen"><svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close-icon-symbol"/></svg></button></div><p class="settings-panel-hint" data-release-status role="status"></p><div class="discogs-label-image-choices" data-release-grid></div><div class="vinyl-editor-footer"><button type="button" data-retry-release-pictures>Erneut laden</button><button type="button" data-close-release-pictures>Schließen</button></div>`;
     releasePictureDialog.addEventListener('keydown', event => event.stopPropagation());
-    releasePictureDialog.addEventListener('close', () => { releasePictureRequest++; });
+    releasePictureDialog.addEventListener('close', () => {
+      if (releasePictureDialog.open) return;
+      releasePictureRequest++;
+      releasePictureDialog.querySelector('[data-release-grid]').replaceChildren();
+      releasePictureLabelLayer = null;
+      releasePictureLabelRecord = null;
+    });
     releasePictureDialog.addEventListener('click', event => {
       event.stopPropagation();
       if (event.target === releasePictureDialog || event.target.closest('[data-close-release-pictures]')) { releasePictureDialog.close(); return; }
-      if (event.target.closest('[data-retry-release-pictures]')) { discogsReleasePictures.delete(discogsLabelReleaseId()); openDiscogsReleasePictures(releasePicturePurpose, releasePictureLabelLayer); return; }
+      if (event.target.closest('[data-retry-release-pictures]')) { openDiscogsReleasePictures(releasePicturePurpose, releasePictureLabelLayer, true); return; }
       const button = event.target.closest('[data-release-picture]');
       if (!button) return;
       const image = discogsReleasePictures.get(discogsLabelReleaseId())?.[Number(button.dataset.releasePicture)];
@@ -29205,14 +29216,16 @@ async function openDiscogsReleasePictures(purpose = 'picture', layer = null) {
   if (!id) { status.textContent = 'Bitte zuerst einen konkreten Discogs-Release verknüpfen.'; return; }
   status.textContent = 'Lade Fotos des Releases …';
   try {
-    if (!discogsReleasePictures.has(id)) {
-      const release = await fetchDiscogsLogoJson(`releases/${id}`);
-      discogsReleasePictures.set(id, normalizeDiscogsLabelImages(release.images));
+    let images = discogsReleasePictures.get(id);
+    if (!images || refresh) {
+      const release = await fetchDiscogsLogoJson(`releases/${id}`, {refresh});
+      images = normalizeDiscogsLabelImages(release.images);
     }
     if (request !== releasePictureRequest || vinylEditorDesign !== design || discogsLabelReleaseId() !== id || !releasePictureDialog.open) return;
-    const images = discogsReleasePictures.get(id);
+    discogsReleasePictures.clear();
+    discogsReleasePictures.set(id, images);
     status.textContent = images.length ? (releasePicturePurpose === 'reference' ? 'Wähle ein Foto als Vorlage zum Nachbauen des Vinyl- oder Label-Designs.' : releasePicturePurpose.startsWith('label') ? 'Wähle ein Foto als Labelbild. Position, Breite und Drehung kannst du danach anpassen.' : 'Wähle ein Foto der Platte. Danach kannst du es verschieben, drehen und zoomen.') : 'Für diesen Release sind keine Fotos verfügbar.';
-    grid.innerHTML = images.map((image,index) => `<button type="button" data-release-picture="${index}" aria-pressed="${(releasePicturePurpose === 'reference' ? vinylReference.url : releasePicturePurpose === 'label' ? releasePictureLabelLayer?.logoUrl : releasePicturePurpose === 'label-main' ? releasePictureLabelRecord?.labelLayers?.find(entry=>entry.logoSource === 'reference')?.logoUrl : design.cdImageUrl) === image.url}"><img src="${escapeHtml(image.thumbnail)}" alt="Release-Foto ${index+1}" loading="lazy" referrerpolicy="no-referrer"><span>Foto ${index+1}${image.primary ? ' · Hauptbild' : ''}</span></button>`).join('');
+    grid.innerHTML = images.map((image,index) => `<button type="button" data-release-picture="${index}" aria-pressed="${(releasePicturePurpose === 'reference' ? vinylReference.url : releasePicturePurpose === 'label' ? releasePictureLabelLayer?.logoUrl : releasePicturePurpose === 'label-main' ? releasePictureLabelRecord?.labelLayers?.find(entry=>entry.logoSource === 'reference')?.logoUrl : design.cdImageUrl) === image.url}"><img src="${escapeHtml(image.thumbnail)}" alt="Release-Foto ${index+1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>Foto ${index+1}${image.primary ? ' · Hauptbild' : ''}</span></button>`).join('');
   } catch (error) { if (request === releasePictureRequest && releasePictureDialog.open) status.textContent = error.message || 'Release-Fotos konnten nicht geladen werden.'; }
 }
 document.getElementById('chooseMainLabelPhotoBtn').addEventListener('click',()=>openDiscogsReleasePictures('label-main'));
@@ -30375,7 +30388,7 @@ function createUnsortedStorageCard(item) {
   card.className = 'collection-card owned storage-unsorted-card';
   card.dataset.storageItem = item.id;
   card.innerHTML = `
-    <div class="media"><img class="storage-record-cover" src="${escapeHtml(item.coverUrl || '')}" alt="" loading="lazy" decoding="async" draggable="false"></div>
+    <div class="media">${collectionCoverMarkup(item.coverUrl, 'storage-record-cover')}</div>
     <div class="media-info">
       <p class="title">${escapeHtml(item.title || '')}</p>
       <p class="artist">${escapeHtml(getArtistDisplayName(item))}</p>
@@ -30399,8 +30412,8 @@ function createStoredVinylTile(item, displayMode = false) {
   tile.dataset.storageItem = item.id;
   tile.title = `${item.title || ''} · ${item.artist || ''}`;
   tile.innerHTML = displayMode
-    ? `<div class="media"><img src="${escapeHtml(item.coverUrl || '')}" alt="" loading="lazy" draggable="false"></div><div class="media-info"><p class="title">${escapeHtml(getDisplayName(item.title || ''))}</p><p class="artist">${escapeHtml(getDisplayName(item.artist || ''))}</p><button type="button" class="album-listen-card-btn" title="Album anhören" aria-label="Album anhören"><span aria-hidden="true">▶︎</span><span>Anhören</span></button></div>`
-    : `<img src="${escapeHtml(item.coverUrl || '')}" alt="" loading="lazy" draggable="false"><div class="storage-record-copy"><strong>${escapeHtml(item.title || '')}</strong><span>${escapeHtml(getArtistDisplayName(item))}</span></div><button type="button" class="listen" title="Album anhören" aria-label="Album anhören"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></button>`;
+    ? `<div class="media">${collectionCoverMarkup(item.coverUrl)}</div><div class="media-info"><p class="title">${escapeHtml(getDisplayName(item.title || ''))}</p><p class="artist">${escapeHtml(getDisplayName(item.artist || ''))}</p><button type="button" class="album-listen-card-btn" title="Album anhören" aria-label="Album anhören"><span aria-hidden="true">▶︎</span><span>Anhören</span></button></div>`
+    : `${collectionCoverMarkup(item.coverUrl)}<div class="storage-record-copy"><strong>${escapeHtml(item.title || '')}</strong><span>${escapeHtml(getArtistDisplayName(item))}</span></div><button type="button" class="listen" title="Album anhören" aria-label="Album anhören"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></button>`;
   bindStorageItemPointerDrag(tile, item);
   tile.querySelector('.listen, .album-listen-card-btn')?.addEventListener('click', event => {
     event.stopPropagation();
@@ -30575,8 +30588,10 @@ function renderStorageRandomResult(item) {
   const design = normalizeVinylDesign(item);
   const record = design.records[0] || makeDefaultVinylRecord(item.color, item.colorSecondary);
   const cover = document.getElementById('storageResultCover');
-  cover.hidden = !item.coverUrl;
-  cover.src = item.coverUrl || '';
+  const photos = !collectionDataSaverEnabled();
+  cover.hidden = !photos || !item.coverUrl;
+  if (photos && item.coverUrl) cover.src = item.coverUrl;
+  else cover.removeAttribute('src');
   cover.alt = item.coverUrl ? `Cover: ${item.title || 'Unbekanntes Album'}` : '';
   cover.onerror = () => { cover.hidden = true; };
   const disc = document.getElementById('storageResultDisc');
@@ -30585,9 +30600,9 @@ function renderStorageRandomResult(item) {
   disc.classList.toggle('is-picture-disc', design.discStyle === 'picture-disc');
   disc.style.setProperty('--picture-background', design.pictureBackgroundColor);
   disc.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
-  disc.style.setProperty('--vinyl-label', getVinylLabelBackground(record));
+  disc.style.setProperty('--vinyl-label', photos ? getVinylLabelBackground(record) : record.labelColor);
   disc.style.setProperty('--vinyl-art', getVinylSvgData(record));
-  disc.innerHTML = `${getDiscArtworkMarkup(item)}${isCdItem(item) ? '' : getVinylLiquidMarkup(record, design.discStyle)}`;
+  disc.innerHTML = `${photos ? getDiscArtworkMarkup(item) : ''}${isCdItem(item) ? '' : getVinylLiquidMarkup(record, design.discStyle, {photos})}`;
   document.getElementById('storageResultTitle').textContent = getDisplayName(item.title) || 'Unbekanntes Album';
   document.getElementById('storageResultArtist').textContent = getArtistDisplayName(item);
   document.getElementById('storageResultCount').textContent = `${design.records.length} Vinyl${design.records.length === 1 ? '' : 's'}`;
@@ -32272,15 +32287,22 @@ function scheduleImageLinkCheck() {
   imageLinkCheckTimer = setTimeout(() => { void checkImageLinks(); },800);
 }
 async function checkImageLinks(force = false) {
-  if (navigator.onLine === false || !currentUid || !viewingOwnCollection) return;
+  if (collectionDataSaverEnabled() || navigator.onLine === false || !currentUid || !viewingOwnCollection) return;
   if (imageLinkCheckRunning) { imageLinkRecheckPending ||= force; return; }
   imageLinkCheckRunning = true;
   const checkedUid = currentUid;
   updateImageLinkWarning();
   const urls = [...new Set(currentImageLinkReferences().map(ref => ref.url))].filter(url => force || !imageLinkResults.has(url) || Date.now()-imageLinkResults.get(url).checkedAt > IMAGE_LINK_RECHECK_MS);
   try {
+    if (!force) {
+      const loaded = new Set([...document.querySelectorAll('.collection-card img, .collection-table img, #storageBoard img')]
+        .filter(image => image.complete && image.currentSrc).map(image => image.currentSrc));
+      for (let index = urls.length - 1; index >= 0; index--) {
+        if (!loaded.has(urls[index])) urls.splice(index, 1);
+      }
+    }
     await Promise.all(Array.from({length:Math.min(3,urls.length)}, async () => {
-      while (urls.length && navigator.onLine !== false && currentUid === checkedUid && viewingOwnCollection) {
+      while (urls.length && !collectionDataSaverEnabled() && navigator.onLine !== false && currentUid === checkedUid && viewingOwnCollection) {
         const url = urls.shift();
         let status = await VinylImageLinks.probe(url);
         if (status === 'error' && navigator.onLine !== false) status = await VinylImageLinks.probe(url);
@@ -32325,9 +32347,38 @@ document.getElementById('imageLinkWarningBtn').addEventListener('click', () => {
   renderImageLinkHealthDetails();
   imageLinkHealthDialog.showModal();
 });
-window.addEventListener('online',()=>{void checkImageLinks(true);});
+document.addEventListener('error', event => {
+  if (event.target.matches?.('.collection-card img, .collection-table img, #storageBoard img')) scheduleImageLinkCheck();
+}, true);
+window.addEventListener('online',()=>{void checkImageLinks();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleImageLinkCheck();});
 setInterval(()=>{if(!document.hidden)scheduleImageLinkCheck();},IMAGE_LINK_RECHECK_MS);
+
+function collectionDataSaverEnabled() {
+  return document.getElementById('collectionDataSaver')?.checked === true;
+}
+
+const collectionDataSaver = document.getElementById('collectionDataSaver');
+collectionDataSaver.checked = localStorage.getItem('collectionDataSaverV1') === 'true';
+collectionDataSaver.addEventListener('change', () => {
+  localStorage.setItem('collectionDataSaverV1', String(collectionDataSaver.checked));
+  renderCollection();
+});
+
+function collectionCoverMarkup(url, className = '') {
+  return !collectionDataSaverEnabled() && url
+    ? `<img class="${className}" src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" draggable="false">`
+    : '';
+}
+
+const collectionPhotoCallbacks = new WeakMap();
+const collectionPhotoObserver = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target.isConnected) collectionPhotoCallbacks.get(entry.target)?.(entry.isIntersecting);
+    }
+  }, {rootMargin:'320px 0px'})
+  : null;
 
 function attachCollectionVinylHover(card, disc, recordCount, renderRecord) {
   const openClass = 'is-vinyl-preview-open';
@@ -32381,7 +32432,6 @@ function attachCollectionVinylHover(card, disc, recordCount, renderRecord) {
     hovered = false;
     clearTimeout(cycleTimer);
     const reset = () => {
-      if (recordIndex === 0) return;
       recordIndex = 0;
       renderRecord(disc, 0);
     };
@@ -32391,6 +32441,7 @@ function attachCollectionVinylHover(card, disc, recordCount, renderRecord) {
 }
 
 function renderCollection() {
+  const dataSaver = collectionDataSaverEnabled();
   queueMicrotask(() => syncListeningPlayerCovers());
   const drag = activeStoragePointerDrag;
   if (drag) {
@@ -32628,6 +32679,8 @@ function renderCollection() {
     }
   });
 
+  collectionPhotoObserver?.disconnect();
+  collectionPhotoObserver?.takeRecords();
   grid.innerHTML = '';
   tableWrap.innerHTML = '';
   storageBoard.innerHTML = '';
@@ -32731,10 +32784,10 @@ function renderCollection() {
           ` : '';
 
       card.innerHTML = `
-        <div class="album-color-bar ${barStyle.isAnimated ? 'animated' : ''}" style="--bar-color: ${barStyle.barColor}; --bar-pattern: ${barStyle.barPattern}; --bar-bg-size: ${barStyle.barBgSize};" title="Farbe: ${escapeHtml(getVisibleLabel(item))}"><div class="vinyl-card-preview ${vinylRecordPreview.transparency > 0 && !isCdItem(item) ? 'is-clear' : ''} ${isCollectionVinylDirty && !isCdItem(item) ? 'is-dirty' : ''} ${getDiscMediaClasses(item)}" data-vinyl-size="${getVinylDisplaySize(item)}" style="--picture-background:${vinylDesignPreview.pictureBackgroundColor};--vinyl-base:${hexToRgba(vinylRecordPreview.baseColor, 1 - vinylRecordPreview.transparency / 100)};--vinyl-label:${getVinylLabelBackground(vinylRecordPreview)};--vinyl-art:${getVinylSvgData(vinylRecordPreview)}" aria-label="${isCdItem(item) ? 'CD-Design' : 'Vinyl-Design'}">${getDiscArtworkMarkup(item)}${isCdItem(item) ? '' : `${getVinylLiquidMarkup(vinylRecordPreview, vinylDesignPreview.discStyle)}${collectionVinylEffectsMarkup}`}</div></div>
+        <div class="album-color-bar ${barStyle.isAnimated ? 'animated' : ''}" style="--bar-color: ${barStyle.barColor}; --bar-pattern: ${barStyle.barPattern}; --bar-bg-size: ${barStyle.barBgSize};" title="Farbe: ${escapeHtml(getVisibleLabel(item))}"><div class="vinyl-card-preview ${vinylRecordPreview.transparency > 0 && !isCdItem(item) ? 'is-clear' : ''} ${isCollectionVinylDirty && !isCdItem(item) ? 'is-dirty' : ''} ${getDiscMediaClasses(item)}" data-vinyl-size="${getVinylDisplaySize(item)}" style="--picture-background:${vinylDesignPreview.pictureBackgroundColor};--vinyl-base:${hexToRgba(vinylRecordPreview.baseColor, 1 - vinylRecordPreview.transparency / 100)};--vinyl-label:${vinylRecordPreview.labelColor};--vinyl-art:${getVinylSvgData(vinylRecordPreview)}" aria-label="${isCdItem(item) ? 'CD-Design' : 'Vinyl-Design'}">${isCdItem(item) ? (dataSaver ? '' : getDiscArtworkMarkup(item, vinylDesignPreview.discStyle, vinylDesignPreview, true)) : `${getVinylLiquidMarkup(vinylRecordPreview, vinylDesignPreview.discStyle, {photos:false})}${collectionVinylEffectsMarkup}`}</div></div>
         ${selectModeActive && allowEdit ? `<span class="multi-select-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>` : ''}
         <div class="media">
-          <img src="${item.coverUrl || ''}" alt="" loading="lazy" decoding="async">
+          ${collectionCoverMarkup(item.coverUrl)}
           ${item.year ? `<div class="year-badge">${escapeHtml(item.year)}</div>` : ''}
           ${discogsPriceValue > 0 ? `<div class="price-bubble" style="background: ${barStyle.barColorSolid || barStyle.barColor}; color: ${priceTextColor};">${discogsPriceValue.toFixed(2).replace(/\.00$/, '')} ${escapeHtml(item.discogsCurrency || '€')}</div>` : ''}
           <div class="card-actions">
@@ -32796,15 +32849,30 @@ ${actionButtons}
         }
       }
       if (!isCdItem(item)) {
-        attachCollectionVinylHover(card, card.querySelector('.vinyl-card-preview'),
-          vinylDesignPreview.records.length, (disc, index) => {
-            const record = vinylDesignPreview.records[index];
-            disc.classList.toggle('is-clear', record.transparency > 0);
-            disc.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
-            disc.style.setProperty('--vinyl-label', getVinylLabelBackground(record));
-            disc.style.setProperty('--vinyl-art', getVinylSvgData(record));
-            disc.innerHTML = `${getDiscArtworkMarkup(item, vinylDesignPreview.discStyle, vinylDesignPreview)}${getVinylLiquidMarkup(record, vinylDesignPreview.discStyle)}${collectionVinylEffectsMarkup}`;
+        const disc = card.querySelector('.vinyl-card-preview');
+        let nearViewport = !collectionPhotoObserver;
+        let previewIndex = 0;
+        function renderRecord(disc, index) {
+          previewIndex = index;
+          const photos = nearViewport && !dataSaver;
+          const record = vinylDesignPreview.records[index];
+          disc.classList.toggle('is-clear', record.transparency > 0);
+          disc.style.setProperty('--vinyl-base', hexToRgba(record.baseColor, 1 - record.transparency / 100));
+          disc.style.setProperty('--vinyl-label', photos ? getVinylLabelBackground(record) : record.labelColor);
+          disc.style.setProperty('--vinyl-art', getVinylSvgData(record));
+          disc.innerHTML = `${photos ? getDiscArtworkMarkup(item, vinylDesignPreview.discStyle, vinylDesignPreview) : ''}${getVinylLiquidMarkup(record, vinylDesignPreview.discStyle, {photos})}${collectionVinylEffectsMarkup}`;
+        }
+        if (!dataSaver && collectionPhotoObserver) {
+          collectionPhotoCallbacks.set(card, visible => {
+            if (nearViewport === visible) return;
+            nearViewport = visible;
+            renderRecord(disc, previewIndex);
           });
+          collectionPhotoObserver.observe(card);
+        } else if (nearViewport && !dataSaver) {
+          renderRecord(disc, 0);
+        }
+        attachCollectionVinylHover(card, disc, vinylDesignPreview.records.length, renderRecord);
       }
       card.querySelector('.album-listen-card-btn')?.addEventListener('click', event => {
         event.preventDefault();
@@ -32908,7 +32976,7 @@ ${actionButtons}
           td.classList.add('col-' + col.key);
           if (col.key === 'cover') {
             td.classList.add('cover-cell');
-            td.innerHTML = `<img src="${item.coverUrl || ''}" alt="">`;
+            td.innerHTML = collectionCoverMarkup(item.coverUrl);
           } else if (col.key === 'title') {
             td.classList.add('title-cell');
             const metaParts = [item.year, item.owned ? getStorageLabel(item) : '', item.owned && item.lastWashed ? 'Gewaschen: ' + getWashedDateLabel(item) : ''].filter(Boolean);
@@ -32939,7 +33007,7 @@ ${actionButtons}
             td.textContent = pVal > 0 ? (pVal.toFixed(2).replace(/\.00$/, '') + ' ' + escapeHtml(item.discogsCurrency || '€')) : '';
           } else if (col.key === 'color') {
             const discRecord = getVinylRecordForItem(item);
-            td.innerHTML = `<div class="vinyl-editor-disc table-vinyl-disc ${getDiscMediaClasses(item)}" data-vinyl-size="${getVinylDisplaySize(item)}" title="${escapeHtml(getVisibleLabel(item))}" style="${getDiscPictureBackgroundStyle(item)} --vinyl-base: ${hexToRgba(discRecord.baseColor, 1 - discRecord.transparency / 100)}; --vinyl-label: ${getVinylLabelBackground(discRecord)}; --vinyl-art: ${getVinylSvgData(discRecord)};">${getDiscArtworkMarkup(item)}${isCdItem(item) ? '' : getVinylLiquidMarkup(discRecord, normalizeVinylDesign(item).discStyle)}</div>`;
+            td.innerHTML = `<div class="vinyl-editor-disc table-vinyl-disc ${getDiscMediaClasses(item)}" data-vinyl-size="${getVinylDisplaySize(item)}" title="${escapeHtml(getVisibleLabel(item))}" style="${getDiscPictureBackgroundStyle(item)} --vinyl-base: ${hexToRgba(discRecord.baseColor, 1 - discRecord.transparency / 100)}; --vinyl-label: ${dataSaver ? discRecord.labelColor : getVinylLabelBackground(discRecord)}; --vinyl-art: ${getVinylSvgData(discRecord)};">${dataSaver ? '' : getDiscArtworkMarkup(item, undefined, undefined, true)}${isCdItem(item) ? '' : getVinylLiquidMarkup(discRecord, normalizeVinylDesign(item).discStyle, {photos:!dataSaver, lazy:true})}</div>`;
           } else if (col.key === 'status') {
             td.innerHTML = `<span class="state-pill">${item.owned ? 'Besitze ich' : 'Wunschliste'}</span>`;
           } else if (col.key === 'actions') {
