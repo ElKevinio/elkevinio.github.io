@@ -792,7 +792,7 @@ const startupAccentColor = (() => {
   .search-card-cover .source-badge { inset:auto auto 5px 5px; }
   .search-card-cover [hidden] { display:none; }
   .search-result-format { display:block; color:var(--text-secondary); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .search-card img, .collection-card img {
+  .search-card img, .collection-card .media img {
     width: 100%;
     aspect-ratio: 1;
     object-fit: cover;
@@ -4230,7 +4230,7 @@ const startupAccentColor = (() => {
     position: absolute;
     left: 50%;
     top: 50%;
-    transform: translate(-50%, -50%) scale(var(--vinyl-size, 1));
+    transform: translate(-50%, var(--vinyl-preview-y, -50%)) scale(var(--vinyl-size, 1));
     --vinyl-preview-width: clamp(128px, 18vw, 176px);
     width: var(--vinyl-preview-width);
     aspect-ratio: 1;
@@ -4255,14 +4255,17 @@ const startupAccentColor = (() => {
     top: 100%;
     width: min(100%, var(--vinyl-preview-width));
   }
+  #collectionGrid > .collection-card.is-vinyl-preview-open .vinyl-card-preview:has(.discogs-label-art) {
+    --vinyl-preview-y: -66%;
+  }
   @media (prefers-reduced-motion: no-preference) {
     #collectionGrid > .collection-card.is-vinyl-preview-open .vinyl-card-preview {
       animation: collectionVinylSpin 3s linear infinite;
     }
   }
   @keyframes collectionVinylSpin {
-    from { transform: translate(-50%, -50%) scale(var(--vinyl-size, 1)) rotate(0turn); }
-    to { transform: translate(-50%, -50%) scale(var(--vinyl-size, 1)) rotate(1turn); }
+    from { transform: translate(-50%, var(--vinyl-preview-y, -50%)) scale(var(--vinyl-size, 1)) rotate(0turn); }
+    to { transform: translate(-50%, var(--vinyl-preview-y, -50%)) scale(var(--vinyl-size, 1)) rotate(1turn); }
   }
   .vinyl-card-preview.is-clear,
   .fullscreen-player-vinyl.is-clear {
@@ -4573,7 +4576,7 @@ const startupAccentColor = (() => {
   .collection-card > * { position: relative; z-index: 1; }
   .collection-card:hover { transform: translateY(-1px); }
   .collection-card .media { position: relative; cursor: pointer; border-radius: 6px; overflow: hidden; }
-  .collection-card img {
+  .collection-card .media img {
     display: block;
     width: 100%;
     aspect-ratio: 1 / 1;
