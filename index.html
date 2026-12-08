@@ -33791,6 +33791,9 @@ renderCollection();
 
 // Debug: Zeige JS-Errors im UI, damit Probleme beim Laden sofort sichtbar sind
 window.addEventListener('error', (e) => {
+  // ResizeObserver reports deferred layout notifications as an ErrorEvent.
+  if (e.message === 'ResizeObserver loop completed with undelivered notifications.'
+      || e.message === 'ResizeObserver loop limit exceeded') return;
   try {
     const overlay = document.getElementById('modalOverlay');
     const box = document.querySelector('#modalOverlay .modal-box');
@@ -34023,9 +34026,17 @@ async function showVinylBackupManager(){
 }
 document.getElementById('vinylBackupsBtn').addEventListener('click', showVinylBackupManager);
 const appStatusBar = document.getElementById('appStatusBar');
-const appStatusObserver = new ResizeObserver(([entry]) => {
-  const height = entry.target.getBoundingClientRect().height;
-  document.documentElement.style.setProperty('--app-status-height', `${Math.ceil(height)}px`);
+let appStatusResizeFrame = null;
+const appStatusObserver = new ResizeObserver(() => {
+  if (appStatusResizeFrame !== null) return;
+  appStatusResizeFrame = requestAnimationFrame(() => {
+    appStatusResizeFrame = null;
+    const height = `${Math.ceil(appStatusBar.getBoundingClientRect().height)}px`;
+    const style = document.documentElement.style;
+    if (style.getPropertyValue('--app-status-height') !== height) {
+      style.setProperty('--app-status-height', height);
+    }
+  });
 });
 appStatusObserver.observe(appStatusBar, {box:'border-box'});
 
